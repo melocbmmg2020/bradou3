@@ -37,10 +37,69 @@ class Servico extends EventEmitter {
     super();
     this.store = store;
     this.agora = opcoes.agora || (() => Date.now());
-    this.enviarPush = opcoes.enviarPush || ((msgs) => push.enviar(msgs));
+    this.enviarPush = opcoes.enviarPush || ((msgs) => this.enviarERegistrar(msgs));
+    this.buscarRecibos = opcoes.buscarRecibos || ((ids) => push.buscarRecibos(ids));
+    this.esperaRecibo = opcoes.esperaRecibo ?? 8000;
     this.urlAudio = opcoes.urlAudio || (() => null); // áudio falado (iPhone com conta paga)
     this.contatos = new Map(); // militarId -> { ts, app, versao, expiraEm, avisadoSemConexao }
     this.setMaxListeners(0);
+  }
+
+  /**
+   * Envia os pushes e guarda, em cada militar, o resultado da última entrega
+   * (aceita pelo Expo → aceita pelo Google/Apple). Aparece na aba MILITARES.
+   */
+  async enviarERegistrar(msgs, enviar = (m) => push.enviar(m)) {
+    const tickets = (await enviar(msgs)) || [];
+    const porToken = new Map(this.store.db.militares.filter((m) => m.pushToken).map((m) => [m.pushToken, m]));
+    const pendentes = new Map(); // id do recibo -> militar
+    const resultado = [];
+    msgs.forEach((msg, i) => {
+      const m = porToken.get(msg.to);
+      const t = tickets[i];
+      const reg = { em: this.agora(), tipo: msg.data?.tipo || 'AVISO' };
+      if (!t) Object.assign(reg, { ok: false, erro: 'o servidor não conseguiu falar com o serviço de push (internet do PC?)' });
+      else if (t.status !== 'ok') Object.assign(reg, { ok: false, erro: push.explicarErro(t) });
+      else Object.assign(reg, { ok: true, etapa: 'enviado ao Expo; aguardando confirmação do Google' });
+      if (t?.status === 'ok' && t.id && m) pendentes.set(t.id, m);
+      if (m) m.ultimoPush = reg;
+      if (t?.details?.error === 'DeviceNotRegistered' && m) m.pushToken = null;
+      resultado.push({ militarId: m?.id, ...reg });
+    });
+    if (resultado.some((r) => !r.ok)) console.warn('[push] falhas:', resultado.filter((r) => !r.ok).map((r) => r.erro).join(' | '));
+    this.store.marcar();
+    this.emit('mudou', { tipo: 'militar' });
+    if (pendentes.size) {
+      await new Promise((ok) => setTimeout(ok, this.esperaRecibo));
+      const recibos = await this.buscarRecibos([...pendentes.keys()]);
+      for (const [id, m] of pendentes) {
+        const r = recibos[id];
+        if (!r) continue; // ainda sem recibo: fica "enviado"
+        const reg = m.ultimoPush || {};
+        if (r.status === 'ok') Object.assign(reg, { ok: true, etapa: 'entregue ao Google/Apple' });
+        else {
+          Object.assign(reg, { ok: false, etapa: undefined, erro: push.explicarErro(r) });
+          console.warn('[push] recibo com erro:', reg.erro);
+          if (r.details?.error === 'DeviceNotRegistered') m.pushToken = null;
+        }
+        m.ultimoPush = reg;
+        const linha = resultado.find((x) => x.militarId === m.id);
+        if (linha) Object.assign(linha, reg);
+      }
+      this.store.marcar();
+      this.emit('mudou', { tipo: 'militar' });
+    }
+    return resultado;
+  }
+
+  /** Botão "Testar push" da central: manda um aviso só para este militar e diz se chegou ao Google. */
+  async testarPush(militarId) {
+    const m = this.store.militar(militarId);
+    if (!m) throw erro(404, 'Militar não encontrado');
+    if (!m.pushToken) throw erro(400, `${nomeDe(m)} ainda não entrou no app neste celular (sem registro de push).`);
+    const msg = push.montarAviso(m, '🔔 Teste do Bradou', 'Se você está vendo isto, o push chegou ao celular.', { tipo: 'TESTE' });
+    const [r] = await this.enviarPush([msg]);
+    return r || { ok: false, erro: 'sem resposta' };
   }
 
   config() {

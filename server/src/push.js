@@ -77,4 +77,34 @@ async function enviar(mensagens, log = console) {
   return resultados;
 }
 
-module.exports = { montarAlarme, montarAviso, enviar };
+const URL_RECIBOS = 'https://exp.host/--/api/v2/push/getReceipts';
+
+/** Recibos do Expo: dizem se o Google (FCM) / a Apple aceitaram a entrega. */
+async function buscarRecibos(ids, log = console) {
+  if (!ids.length || process.env.PUSH_DESLIGADO === '1') return {};
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+  if (process.env.EXPO_ACCESS_TOKEN) headers.Authorization = `Bearer ${process.env.EXPO_ACCESS_TOKEN}`;
+  try {
+    const r = await fetch(URL_RECIBOS, { method: 'POST', headers, body: JSON.stringify({ ids }) });
+    const j = await r.json().catch(() => ({}));
+    return j.data || {};
+  } catch (e) {
+    log.warn?.('[push] recibos:', e.message);
+    return {};
+  }
+}
+
+/** Texto curto, em português, para o erro que o Expo/Google devolveu. */
+function explicarErro(t) {
+  if (!t) return 'sem resposta do serviço de push';
+  const cod = t.details?.error || '';
+  const msg = t.message || '';
+  if (cod === 'DeviceNotRegistered') return 'celular não registrado (app desinstalado ou reinstalado): abra o app e entre de novo';
+  if (cod === 'InvalidCredentials') return 'credencial do Firebase inválida no Expo (FCM V1): confira a chave em expo.dev → Credentials';
+  if (cod === 'MessageTooBig') return 'mensagem grande demais';
+  if (cod === 'MessageRateExceeded') return 'muitas mensagens seguidas para este celular';
+  if (cod === 'MismatchSenderId') return 'o app foi gerado com outro projeto do Firebase (google-services.json diferente)';
+  return `${cod || 'erro'}${msg ? ': ' + msg : ''}`;
+}
+
+module.exports = { montarAlarme, montarAviso, enviar, buscarRecibos, explicarErro };

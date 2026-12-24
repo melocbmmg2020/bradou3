@@ -184,6 +184,7 @@ function ligarEventos() {
   });
   $('#form-militar').addEventListener('submit', salvarMilitar);
   $('#excluir-militar').addEventListener('click', excluirMilitar);
+  $('#testar-push').addEventListener('click', testarPush);
   $('#abrir-lote').addEventListener('click', () => {
     $('#erro-lote').textContent = '';
     $('#dlg-lote').showModal();
@@ -341,6 +342,8 @@ function renderizarViaturas() {
 function iconeApp(m) {
   if (!m) return '';
   if (m.conexao && m.conexao.semConexao) return '<span class="icone-app" title="iPhone sem conexão">📵</span>';
+  if (m.temPush && m.ultimoPush && m.ultimoPush.ok === false)
+    return `<span class="icone-app" title="O último push NÃO chegou: ${h(m.ultimoPush.erro || '')}">📱⚠️</span>`;
   if (m.temPush || m.conexao) return '<span class="icone-app" title="App instalado">📱</span>';
   return '<span class="icone-app" title="Ainda não entrou no app">⚪</span>';
 }
@@ -355,7 +358,7 @@ function renderizarMilitares() {
           return `<tr data-mil="${m.id}" role="button"><td><b>${h(nomeMil(m))}</b><br><small>${h(m.nome)}</small></td><td>${h(m.matricula)}</td><td>${vs.length ? vs.map((v) => h(v.prefixo)).join(' + ') : '—'}</td><td>${iconeApp(m)}</td>
           <td><span class="etiqueta ${m.papel}">${m.papel === 'cbu' ? 'CBU/Oficial' : m.papel === 'admin' ? 'Admin' : 'Militar'}</span>${m.ativo === false ? ' <span class="etiqueta inativo">inativo</span>' : ''}</td></tr>`;
         })
-        .join('')}</tbody></table></div><p class="dica">📱 app instalado · ⚪ ainda não entrou no app · 📵 iPhone sem conexão. Toque no militar para editar.</p>`
+        .join('')}</tbody></table></div><p class="dica">📱 app instalado · 📱⚠️ o último push não chegou (toque para ver) · ⚪ ainda não entrou no app · 📵 iPhone sem conexão. Toque no militar para editar.</p>`
     : '<p class="vazio">Nenhum militar encontrado.</p>';
 }
 
@@ -482,7 +485,40 @@ function abrirMilitar(id, preencher, depois) {
   // promover / rebaixar é só com o administrador
   if (!bloqueado && estado.eu.papel !== 'admin') f.elements.papel.disabled = true;
   $('#dica-papel').hidden = estado.eu.papel === 'admin';
+  mostrarEstadoPush(militarEdicao);
   $('#dlg-militar').showModal();
+}
+
+function textoPush(m) {
+  if (!m || !m.temPush) return '⚪ não registrado (o militar ainda não entrou no app neste celular)';
+  const u = m.ultimoPush;
+  if (!u) return '📱 registrado · nenhum envio ainda';
+  const quando = new Date(u.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return u.ok ? `✅ último envio (${quando}): ${u.etapa || 'ok'}` : `❌ último envio (${quando}) NÃO chegou: ${u.erro}`;
+}
+
+function mostrarEstadoPush(m) {
+  $('#bloco-push').hidden = !m;
+  if (!m) return;
+  $('#estado-push').textContent = textoPush(m);
+  $('#testar-push').disabled = !m.temPush;
+}
+
+async function testarPush() {
+  if (!militarEdicao) return;
+  const b = $('#testar-push');
+  b.disabled = true;
+  $('#estado-push').textContent = '⏳ enviando e aguardando a confirmação do Google (uns 10 segundos)…';
+  try {
+    const r = await api('POST', `/api/militares/${militarEdicao.id}/testar-push`);
+    $('#estado-push').textContent = r.ok
+      ? `✅ ${r.etapa}. Se o celular não mostrou "Teste do Bradou", o bloqueio é no próprio celular (economia de bateria / notificações do app).`
+      : `❌ NÃO chegou: ${r.erro}`;
+  } catch (err) {
+    $('#estado-push').textContent = `❌ ${err.message}`;
+  } finally {
+    b.disabled = false;
+  }
 }
 
 async function salvarMilitar(e) {

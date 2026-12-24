@@ -177,6 +177,7 @@ function criarApp({ store, servico, voz }) {
   rota('POST', '/api/acionamentos/:id/encerrar', 'cbu', ({ eu, params }) => servico.detalharAcionamento(servico.encerrar(params.id, eu)));
 
   rota('POST', '/api/militares', 'cbu', ({ eu, corpo }) => ({ militar: publico(servico.salvarMilitar({ ...corpo, papelObrigatorio: true }, eu)) }));
+  rota('POST', '/api/militares/:id/testar-push', 'cbu', ({ params }) => servico.testarPush(params.id));
   rota('DELETE', '/api/militares/:id', 'cbu', ({ eu, params }) => (servico.removerMilitar(params.id, eu), { ok: true }));
 
   // Importação em lote: uma linha por militar

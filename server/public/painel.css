@@ -178,3 +178,7 @@ label.arquivo input { display: none; }
 .tabela-faltam input[name=cpf4] { width: 62px; min-width: 0; }
 .tabela-faltam input[name=matricula] { width: 100px; min-width: 0; }
 .ficha.confira { background: #fef9c3; border: 1px solid #eab308; }
+
+.bloco-push { display: flex; gap: .6rem; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  background: #f4efe9; border-radius: 8px; padding: .55rem .7rem; margin: .4rem 0; font-size: .9rem; }
+.bloco-push #estado-push { overflow-wrap: anywhere; }

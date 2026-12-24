@@ -185,6 +185,10 @@
       </div>
       <p class="dica" id="dica-cpf">Só um código embaralhado (hash) dos 4 números fica guardado, nunca o CPF. Para trocar, digite de novo; em branco mantém.</p>
       <label class="linha"><input type="checkbox" name="ativo" checked /> Ativo (pode entrar e ser acionado)</label>
+      <div id="bloco-push" class="bloco-push" hidden>
+        <div><b>Push no celular:</b> <span id="estado-push"></span></div>
+        <button class="btn cinza pequeno" type="button" id="testar-push">🔔 Testar push</button>
+      </div>
       <p class="erro" id="erro-militar"></p>
       <div class="botoes">
         <button class="btn link perigo" type="button" id="excluir-militar">Excluir</button>
