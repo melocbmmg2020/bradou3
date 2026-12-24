@@ -64,7 +64,8 @@ Eles vão para a pasta **Downloads** do computador.
      cadastra) → **Salvar**.
    - Muitos de uma vez: **Cadastrar vários (planilha)** → cole do Excel, uma linha
      por militar: `número;nome completo;nome de guerra;posto;4 primeiros do CPF;acesso`
-     (a última coluna é opcional: escreva `cbu` ou `oficial` para quem aciona).
+     (a última coluna: `admin` para administrador/oficial, `cbu` para Sub-CBU, vazio para militar).
+     A lista `militares-5bbm-importar.txt` que o Claude enviou já está nesse formato.
    - Avise cada militar: **entra com o número de bombeiro e os 4 primeiros números do CPF.**
    - **Quem promove e rebaixa:** só o **Administrador** (no 5º BBM, todos os oficiais).
      CBU / Sub-CBU aciona e cadastra, mas não muda o acesso de ninguém. A importação

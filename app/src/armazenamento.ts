@@ -23,7 +23,7 @@ export async function salvarToken(t: string | null) {
 
 export async function lerServidor(): Promise<string> {
   const s = await AsyncStorage.getItem(K.servidor);
-  return s || (Constants.expoConfig?.extra?.servidorPadrao as string) || '';
+  return (s || (Constants.expoConfig?.extra?.servidorPadrao as string) || '').trim().replace(/\/+$/, '');
 }
 export async function salvarServidor(url: string) {
   await AsyncStorage.setItem(K.servidor, url.trim().replace(/\/+$/, ''));

@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'br.mg.cbmmg.bradou'
+version = '3.0.0'
+
+android {
+  namespace "br.mg.cbmmg.bradou.alarme"
+  defaultConfig {
+    versionCode 1
+    versionName "3.0.0"
+  }
+}
+
+dependencies {
+  // mesma versão usada pelo expo-notifications
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+}
