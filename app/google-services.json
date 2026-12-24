@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "827593520241",
+    "project_id": "bradou-5bbm",
+    "storage_bucket": "bradou-5bbm.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:827593520241:android:aece52a3dcbde0f3fcd7d0",
+        "android_client_info": {
+          "package_name": "br.mg.cbmmg.bbm5.bradou"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC9rZB9Fw77zYFOTc1d3wgWxOWJvH_4X70"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

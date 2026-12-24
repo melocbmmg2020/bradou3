@@ -33,7 +33,7 @@ jobs:
         env:
           GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ -n "$GS" ]; then printf '%s' "$GS" > google-services.json; else echo "::warning::GOOGLE_SERVICES_JSON não definido: o APK não receberá push"; fi
+          if [ -n "$GS" ]; then printf "%s" "$GS" > google-services.json; elif [ -f google-services.json ]; then echo "usando o google-services.json do repositório"; else echo "::warning::sem google-services.json: o APK não receberá push"; fi
       - run: npm ci
       - run: npx expo prebuild --platform android --no-install
       - name: Compilar
