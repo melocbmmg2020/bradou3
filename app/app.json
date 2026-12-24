@@ -93,7 +93,7 @@
       "./plugins/withBradouIOS"
     ],
     "extra": {
-      "servidorPadrao": "https://bradou.seu-dominio.mg.gov.br",
+      "servidorPadrao": "https://desktop-vlbgjik.tail84783f.ts.net/",
       "eas": {
         "projectId": "COLOQUE-AQUI-O-PROJECT-ID-DO-EAS",
         "build": {
