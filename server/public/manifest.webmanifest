@@ -1,0 +1,28 @@
+{
+ "name": "Bradou · Central de Acionamento — 5º BBM",
+ "short_name": "Bradou Central",
+ "start_url": "/",
+ "scope": "/",
+ "display": "standalone",
+ "background_color": "#434A4F",
+ "theme_color": "#F47920",
+ "lang": "pt-BR",
+ "icons": [
+  {
+   "src": "/assets/icone-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "/assets/icone-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "/assets/icone-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

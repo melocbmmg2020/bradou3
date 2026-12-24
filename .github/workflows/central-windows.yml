@@ -1,0 +1,30 @@
+# Gera o instalador do Bradou Central (PC do SOU/COBOM) de graça no GitHub.
+# Actions → "Bradou Central (Windows)" → Run workflow → baixe o artefato.
+name: Bradou Central (Windows)
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dependências do servidor embutido (leitor de PDF)
+        working-directory: server
+        run: npm install --omit=optional --omit=dev --no-audit --no-fund
+      - run: npm install --no-audit --no-fund
+      - run: npx electron-builder --win nsis zip --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bradou-central-windows
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.zip

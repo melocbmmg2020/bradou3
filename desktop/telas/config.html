@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+  <title>Bradou Central — Configuração</title>
+  <link rel="stylesheet" href="estilo.css" />
+</head>
+<body>
+  <div class="topo"><img src="../icone.png" alt="" /><div><b>BRADOU CENTRAL</b><small>CONFIGURAÇÃO · SOU/COBOM · 5º BBM</small></div></div>
+  <main>
+    <form id="f">
+      <h2>Onde fica o servidor do Bradou?</h2>
+      <label class="opcao"><input type="radio" name="modo" value="local" checked />
+        <span>Este computador é o servidor<small>Recomendado quando não há servidor. Este PC precisa ficar ligado; os celulares acessam por um endereço HTTPS (ver o guia de instalação).</small></span></label>
+      <label class="opcao"><input type="radio" name="modo" value="remoto" />
+        <span>Conectar a um servidor existente<small>O servidor do Bradou já roda em outro computador ou na nuvem.</small></span></label>
+
+      <div id="bloco-local">
+        <label>Porta</label><input type="number" name="porta" value="8080" min="1" max="65535" />
+        <label>Endereço público HTTPS (opcional)</label><input type="url" name="urlPublica" placeholder="https://cobom-5bbm.seu-tailnet.ts.net" />
+        <p class="dica">Endereço pelo qual os celulares chegam a este PC (Tailscale Funnel ou Cloudflare Tunnel).</p>
+      </div>
+      <div id="bloco-remoto" hidden>
+        <label>Endereço do servidor</label><input type="url" name="servidor" placeholder="https://bradou.seudominio" />
+      </div>
+
+      <h2 class="secao">Administrador</h2>
+      <label>Usuário do administrador (padrão: admin)</label><input type="text" name="adminMatricula" value="admin" />
+      <label id="rot-senha">Senha do administrador (mín. 8 caracteres)</label><input type="password" name="senha" autocomplete="new-password" />
+      <label>Confirmar senha</label><input type="password" name="confirmar" autocomplete="new-password" />
+      <p class="dica" id="dica-senha">Esta senha é exigida para FECHAR o Bradou Central. Ela também vale como senha de emergência se o servidor estiver fora do ar.</p>
+
+      <div class="erro" id="erro"></div>
+      <div class="botoes"><button type="submit" class="laranja">SALVAR E ABRIR</button></div>
+    </form>
+  </main>
+  <script src="config.js"></script>
+</body>
+</html>

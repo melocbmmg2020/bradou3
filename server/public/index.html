@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Bradou · Central de Chamado — 5º BBM</title>
+  <link rel="icon" href="/assets/cbmmg.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/assets/icone-180.png" />
+  <meta name="theme-color" content="#434A4F" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="stylesheet" href="/painel.css" />
+</head>
+<body>
+  <!-- ENTRAR -->
+  <section id="tela-login" class="login">
+    <div class="login-cartao">
+      <div class="marca">
+        <img src="/assets/cbmmg.png" alt="Distintivo CBMMG" />
+        <div>
+          <div class="marca-titulo">BRADOU</div>
+          <div class="marca-sub">CENTRAL DE CHAMADO · 5º BBM</div>
+        </div>
+      </div>
+      <form id="form-login" autocomplete="on">
+        <label>Número de bombeiro<input name="matricula" autocomplete="username" inputmode="numeric" required /></label>
+        <label>Senha <small>(4 primeiros números do CPF)</small><input name="senha" type="password" autocomplete="current-password" required /></label>
+        <button class="btn laranja grande" type="submit">ENTRAR</button>
+        <p class="erro" id="erro-login"></p>
+        <p class="dica-login">Acesso da central: CBU, Sub-CBU e oficiais. Os demais militares usam o app no celular.</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- CENTRAL -->
+  <section id="tela-central" class="central" hidden>
+    <header class="topo">
+      <img src="/assets/cbmmg.png" alt="" class="topo-logo" />
+      <div class="topo-textos">
+        <div class="topo-titulo">BRADOU <span>CENTRAL</span></div>
+        <div class="topo-sub" id="quem"></div>
+      </div>
+      <span class="conexao" id="conexao" title="Conexão com o servidor">●</span>
+      <button class="btn fantasma" id="btn-sair" type="button">Sair</button>
+    </header>
+
+    <nav class="abas" id="abas">
+      <button data-aba="acionar" class="ativa" type="button">🚨<span>Acionar</span></button>
+      <button data-aba="andamento" type="button">⏱<span>Em andamento</span><b id="n-andamento" hidden>0</b></button>
+      <button data-aba="viaturas" type="button">🚒<span>Viaturas</span></button>
+      <button data-aba="militares" type="button">👥<span>Militares</span></button>
+      <button data-aba="historico" type="button">📋<span>Histórico</span></button>
+      <button data-aba="acessos" type="button">🔐<span>Acessos</span></button>
+    </nav>
+
+    <div id="avisos" class="avisos" hidden></div>
+
+    <main class="conteudo">
+      <!-- ACIONAR -->
+      <section data-pagina="acionar" class="pagina">
+        <form id="form-acionar">
+          <h2>1. Natureza da ocorrência <small>(será falada em voz alta no celular)</small></h2>
+          <input id="natureza" name="natureza" maxlength="200" placeholder="Ex.: Incêndio em edificação" autocomplete="off" required />
+          <div class="atalhos" id="atalhos"></div>
+          <label>Complemento falado <small>(opcional: endereço, referência…)</small>
+            <input name="mensagem" maxlength="300" placeholder="Ex.: Rua Tal, 100, bairro Centro" autocomplete="off" />
+          </label>
+
+          <h2>2. Viaturas <small>(toque para marcar uma ou várias)</small>
+            <button type="button" class="btn link" id="marcar-todas">marcar todas</button>
+          </h2>
+          <div class="grade-vtr" id="escolha-vtr"></div>
+
+          <button class="btn vermelho enorme" id="btn-acionar" type="submit" disabled>🚨 ACIONAR</button>
+          <p class="erro" id="erro-acionar"></p>
+        </form>
+      </section>
+
+      <!-- EM ANDAMENTO -->
+      <section data-pagina="andamento" class="pagina" hidden>
+        <div id="lista-andamento"></div>
+      </section>
+
+      <!-- VIATURAS -->
+      <section data-pagina="viaturas" class="pagina" hidden>
+        <div class="barra">
+          <button class="btn laranja" id="nova-vtr" type="button">+ Nova viatura</button>
+          <button class="btn azul" id="abrir-importar" type="button">📄 Importar planejamento (PDF)</button>
+        </div>
+        <p class="dica" id="ultimo-planejamento"></p>
+        <div id="lista-viaturas"></div>
+      </section>
+
+      <!-- MILITARES -->
+      <section data-pagina="militares" class="pagina" hidden>
+        <div class="barra">
+          <button class="btn laranja" id="novo-mil" type="button">+ Novo militar</button>
+          <button class="btn cinza" id="abrir-lote" type="button">Cadastrar vários (planilha)</button>
+          <input id="busca-mil" type="search" placeholder="Buscar por nome ou número" />
+        </div>
+        <div id="lista-militares"></div>
+      </section>
+
+      <!-- HISTÓRICO -->
+      <section data-pagina="historico" class="pagina" hidden>
+        <div class="barra"><button class="btn cinza" id="baixar-csv" type="button">⬇ Baixar planilha (CSV)</button></div>
+        <div id="lista-historico"></div>
+      </section>
+
+      <!-- ACESSOS -->
+      <section data-pagina="acessos" class="pagina" hidden>
+        <div class="barra"><button class="btn cinza" id="atualizar-acessos" type="button">Atualizar</button></div>
+        <div id="lista-acessos"></div>
+        <div id="ajustes" hidden>
+          <h2>Ajustes (administrador)</h2>
+          <form id="form-config" class="grade-2">
+            <label>Reenviar alarme a cada (s)<input name="realarmeSeg" type="number" min="15" /></label>
+            <label>Máximo de reenvios<input name="realarmeMax" type="number" min="1" /></label>
+            <label>Encerrar chamado sozinho após (min)<input name="encerrarAposMin" type="number" min="10" /></label>
+            <label>iPhone sem conexão após (s)<input name="semConexaoSeg" type="number" min="30" /></label>
+            <button class="btn laranja" type="submit">Salvar ajustes</button>
+          </form>
+          <form id="form-senha" class="grade-2">
+            <label>Senha atual do administrador<input name="atual" type="password" autocomplete="current-password" /></label>
+            <label>Nova senha (mín. 8)<input name="nova" type="password" autocomplete="new-password" /></label>
+            <button class="btn cinza" type="submit">Trocar senha do administrador</button>
+          </form>
+          <p class="ok" id="ok-ajustes"></p>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <!-- JANELAS -->
+  <dialog id="dlg-confirmar" class="janela">
+    <form method="dialog">
+      <h2>Confirmar acionamento</h2>
+      <div id="resumo-acionar"></div>
+      <div class="botoes">
+        <button class="btn cinza" value="nao">Voltar</button>
+        <button class="btn vermelho" value="sim" id="confirmar-acionar">🚨 ACIONAR AGORA</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-viatura" class="janela">
+    <form id="form-viatura" method="dialog">
+      <h2 id="titulo-viatura">Viatura</h2>
+      <input type="hidden" name="id" />
+      <div class="grade-2">
+        <label>Prefixo<input name="prefixo" required placeholder="ABT-01" autocomplete="off" /></label>
+        <label>Descrição<input name="descricao" placeholder="Auto Bomba Tanque" autocomplete="off" /></label>
+      </div>
+      <h3>Guarnição <small id="n-membros"></small></h3>
+      <input type="search" id="busca-membros" placeholder="Buscar militar" />
+      <div class="lista-escolha" id="escolha-membros"></div>
+      <p class="erro" id="erro-viatura"></p>
+      <div class="botoes">
+        <button class="btn link perigo" type="button" id="excluir-viatura">Excluir viatura</button>
+        <button class="btn cinza" value="cancelar" formnovalidate>Cancelar</button>
+        <button class="btn laranja" type="submit" id="salvar-viatura">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-militar" class="janela">
+    <form id="form-militar" method="dialog">
+      <h2 id="titulo-militar">Militar</h2>
+      <input type="hidden" name="id" />
+      <div class="grade-2">
+        <label>Número de bombeiro<input name="matricula" required inputmode="numeric" autocomplete="off" /></label>
+        <label>Posto / graduação<input name="posto" list="postos" autocomplete="off" /></label>
+        <label>Nome completo<input name="nome" autocomplete="off" /></label>
+        <label>Nome de guerra<input name="nomeGuerra" autocomplete="off" /></label>
+        <label>Senha: 4 primeiros números do CPF<input name="cpf4" inputmode="numeric" maxlength="4" pattern="\d{4}" autocomplete="off" /></label>
+        <label>Acesso
+          <select name="papel">
+            <option value="militar">Militar (só recebe o chamado)</option>
+            <option value="cbu">CBU / Sub-CBU / Oficial (aciona e cadastra)</option>
+            <option value="admin" id="opcao-admin">Administrador</option>
+          </select>
+          <small class="dica" id="dica-papel" hidden>Só o administrador promove ou rebaixa.</small>
+        </label>
+      </div>
+      <p class="dica" id="dica-cpf">Só um código embaralhado (hash) dos 4 números fica guardado, nunca o CPF. Para trocar, digite de novo; em branco mantém.</p>
+      <label class="linha"><input type="checkbox" name="ativo" checked /> Ativo (pode entrar e ser acionado)</label>
+      <p class="erro" id="erro-militar"></p>
+      <div class="botoes">
+        <button class="btn link perigo" type="button" id="excluir-militar">Excluir</button>
+        <button class="btn cinza" value="cancelar" formnovalidate>Cancelar</button>
+        <button class="btn laranja" type="submit">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+  <datalist id="postos">
+    <option>Sd</option><option>Cb</option><option>3º Sgt</option><option>2º Sgt</option><option>1º Sgt</option><option>Subten</option>
+    <option>Asp</option><option>2º Ten</option><option>1º Ten</option><option>Cap</option><option>Maj</option><option>Ten Cel</option><option>Cel</option>
+  </datalist>
+
+  <dialog id="dlg-lote" class="janela">
+    <form id="form-lote" method="dialog">
+      <h2>Cadastrar vários militares</h2>
+      <p class="dica">Cole da planilha (Excel/Google): uma linha por militar, colunas separadas por <b>;</b> ou TAB, nesta ordem:<br />
+        <code>número ; nome completo ; nome de guerra ; posto ; 4 primeiros do CPF ; acesso (opcional: cbu, oficial ou admin)</code></p>
+      <textarea name="texto" rows="10" placeholder="1234567;José da Silva;SILVA;3º Sgt;0123&#10;2345678;Ana Souza;SOUZA;Cb;0456;cbu"></textarea>
+      <p class="erro" id="erro-lote"></p>
+      <div class="botoes">
+        <button class="btn cinza" value="cancelar" formnovalidate>Fechar</button>
+        <button class="btn laranja" type="submit">Cadastrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-importar" class="janela larga">
+    <form id="form-importar" method="dialog">
+      <h2>Importar planejamento</h2>
+      <div id="importar-passo1">
+        <p class="dica">Escolha o PDF do planejamento/escala do dia. O Bradou lê a tabela (viaturas no cabeçalho de cada coluna e os militares abaixo), separa os períodos (ex.: até 20h / 20h às 08h) e reconhece os militares pelo nome de guerra ou número. Você confere e corrige antes de aplicar.</p>
+        <label class="arquivo">📄 Escolher PDF<input type="file" id="arquivo-pdf" accept="application/pdf,.pdf" /></label>
+        <p class="dica">…ou cole o texto do planejamento (WhatsApp, Word):</p>
+        <textarea id="texto-planejamento" rows="6" placeholder="ABT-01: 3º Sgt SILVA, Cb SOUZA&#10;UR-02: Sd PEREIRA"></textarea>
+        <div class="botoes">
+          <button class="btn cinza" value="cancelar" formnovalidate>Cancelar</button>
+          <button class="btn laranja" type="button" id="ler-texto">Ler texto colado</button>
+        </div>
+      </div>
+      <div id="importar-passo2" hidden>
+        <div class="abas-periodo" id="importar-periodos"></div>
+        <p class="dica" id="importar-resumo"></p>
+        <div id="importar-proposta"></div>
+        <label class="linha"><input type="checkbox" id="limpar-outras" checked /> Tirar das viaturas quem não está neste planejamento</label>
+        <label class="linha" id="linha-troca" hidden><input type="checkbox" id="trocar-sozinho" checked /> <span id="texto-troca"></span></label>
+        <p class="erro" id="erro-importar"></p>
+        <div class="botoes">
+          <button class="btn cinza" type="button" id="importar-voltar">Voltar</button>
+          <button class="btn laranja" type="button" id="aplicar-planejamento">✔ Aplicar nas viaturas</button>
+        </div>
+      </div>
+      <p class="carregando" id="importar-carregando" hidden>Lendo o planejamento…</p>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-faltam" class="janela larga">
+    <form id="form-faltam" method="dialog">
+      <h2>Cadastrar quem falta</h2>
+      <p class="dica">Nomes do planejamento que ainda não estão cadastrados. Preencha o <b>número de bombeiro</b> e os <b>4 primeiros números do CPF</b> (é a senha do app). Linha em branco é ignorada.</p>
+      <div class="rolagem"><table class="tabela tabela-faltam"><thead><tr><th>Militar</th><th>Nº bombeiro</th><th>CPF (4)</th></tr></thead><tbody id="linhas-faltam"></tbody></table></div>
+      <p class="erro" id="erro-faltam"></p>
+      <div class="botoes">
+        <button class="btn cinza" value="cancelar" formnovalidate>Cancelar</button>
+        <button class="btn laranja" type="submit">Cadastrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/painel.js"></script>
+</body>
+</html>

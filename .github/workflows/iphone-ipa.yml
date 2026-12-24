@@ -1,0 +1,36 @@
+# Gera o Bradou.ipa (iPhone) de graça no GitHub, num Mac da nuvem.
+# Actions → "App iPhone (IPA)" → Run workflow → baixe o artefato "bradou-iphone".
+# O .ipa sai SEM assinatura: o SideStore assina com o Apple ID de cada militar.
+name: App iPhone (IPA)
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios-xtool
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode e Swift disponíveis
+        run: |
+          xcrun -sdk iphoneos -show-sdk-path
+          swift --version
+      - name: Instalar xtool
+        run: brew install xtool-org/tap/xtool
+      - name: Compilar .ipa (sem assinatura)
+        run: xtool dev build --ipa --configuration release < /dev/null
+      - name: Juntar o .ipa
+        run: |
+          mkdir -p saida
+          find . -name "*.ipa" -not -path "./saida/*" -exec cp {} saida/Bradou.ipa \;
+          ls -la saida
+          test -f saida/Bradou.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bradou-iphone
+          path: ios-xtool/saida/Bradou.ipa

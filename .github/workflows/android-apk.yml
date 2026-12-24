@@ -1,0 +1,59 @@
+# Gera o APK do app Android de graça no GitHub (Actions → "App Android (APK)" → Run workflow).
+# Segredos do repositório (Settings → Secrets and variables → Actions):
+#   GOOGLE_SERVICES_JSON          conteúdo do google-services.json do Firebase (obrigatório p/ push)
+#   ANDROID_KEYSTORE_BASE64       (opcional) sua chave de assinatura .jks em base64
+#   ANDROID_KEYSTORE_SENHA        (opcional) senha da chave
+#   ANDROID_KEY_ALIAS             (opcional) alias da chave
+# Sem a chave própria, o APK é assinado com a chave de teste do Expo (instala
+# normalmente; para atualizar por cima, use sempre a mesma chave).
+name: App Android (APK)
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Firebase (google-services.json)
+        env:
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GS" ]; then printf '%s' "$GS" > google-services.json; else echo "::warning::GOOGLE_SERVICES_JSON não definido: o APK não receberá push"; fi
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - name: Compilar
+        run: cd android && ./gradlew assembleRelease --no-daemon
+      - name: Assinar com a chave própria (se configurada)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_SENHA: ${{ secrets.ANDROID_KEYSTORE_SENHA }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > chave.jks
+            BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+            "$BT/apksigner" sign --ks chave.jks --ks-pass env:KS_SENHA --ks-key-alias "$KS_ALIAS" --out bradou.apk "$APK"
+            rm chave.jks
+          else
+            cp "$APK" bradou.apk
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bradou-android
+          path: app/bradou.apk

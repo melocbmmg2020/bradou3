@@ -1,0 +1,10 @@
+version: 1
+# Troque se o xtool disser que o identificador já está em uso por outra conta
+# (cada Apple ID gratuito precisa de um identificador só dele).
+bundleID: br.mg.cbmmg.bbm5.bradou.pager
+infoPath: Info.plist
+iconPath: Recursos/icone.png
+# Copiados para a raiz do app: o som também é usado nas notificações.
+resources:
+  - Recursos/bipe.wav
+  - Recursos/cbmmg.png

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+  <title>Bradou Central — Senha de administrador</title>
+  <link rel="stylesheet" href="estilo.css" />
+</head>
+<body>
+  <div class="topo"><img src="../icone.png" alt="" /><div><b>FECHAR O BRADOU?</b><small>SOMENTE ADMINISTRADOR</small></div></div>
+  <main>
+    <p class="intro">Com o Bradou Central fechado, a mesa do SOU/COBOM <b>não acompanha</b> as guarnições. Para fechar, informe um <b>administrador</b>.</p>
+    <form id="f">
+      <label>Usuário do administrador / número de bombeiro</label><input type="text" name="matricula" autofocus />
+      <label>Senha</label><input type="password" name="senha" />
+      <div class="erro" id="erro"></div>
+      <div class="botoes">
+        <button type="button" class="cinza" id="cancelar">CANCELAR</button>
+        <button type="submit" class="vermelho">FECHAR</button>
+      </div>
+      <div class="botoes"><button type="button" class="laranja" id="reconfigurar">CONFIGURAÇÕES…</button></div>
+    </form>
+  </main>
+  <script src="senha.js"></script>
+</body>
+</html>

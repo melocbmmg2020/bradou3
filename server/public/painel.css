@@ -1,0 +1,180 @@
+/* Bradou · Central de Chamado — identidade visual CBMMG (laranja, cinza, off-white) */
+:root {
+  --laranja1: #F47920; --laranja2: #F7941E; --offwhite: #F1E9E2; --cinza1: #434A4F; --cinza2: #606A70;
+  --vermelho: #D7141A; --azul: #1E4FA0; --verde: #2E7D32; --amarelo: #F2B705; --borda: #0000001a;
+  --fonte: 'Creato Display', 'Helvetica Neue', Arial, sans-serif;
+  --textura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='42'%3E%3Cg fill='%23ffffff'%3E%3Cpath d='M0 42 24 0 48 42z' fill-opacity='.035'/%3E%3Cpath d='M24 0h24L36 21z' fill-opacity='.06'/%3E%3C/g%3E%3C/svg%3E");
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; font-family: var(--fonte); color: var(--cinza1); background: var(--offwhite); -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .5px; margin: 22px 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+h2 small, h3 small, label small { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--cinza2); }
+h3 { font-size: 14px; margin: 16px 0 6px; }
+label { display: block; font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; margin: 10px 0 4px; color: var(--cinza2); }
+label.linha { display: flex; align-items: center; gap: 8px; text-transform: none; font-size: 14px; font-weight: 400; color: var(--cinza1); }
+label.linha input { width: auto; margin: 0; }
+input, select, textarea { width: 100%; font: inherit; font-size: 16px; padding: 10px 11px; border: 1px solid #cfc6be; border-radius: 6px; background: #fff; color: var(--cinza1); margin-top: 4px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--laranja1); border-color: transparent; }
+code { background: #0000000d; padding: 2px 4px; border-radius: 3px; font-size: 12px; }
+
+.btn { font: inherit; font-weight: 700; font-size: 14px; letter-spacing: .4px; border: 0; border-radius: 6px; padding: 10px 14px; cursor: pointer; color: #fff; background: var(--cinza2); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.laranja { background: var(--laranja1); } .btn.laranja:hover { background: var(--laranja2); }
+.btn.vermelho { background: var(--vermelho); }
+.btn.azul { background: var(--azul); }
+.btn.verde { background: var(--verde); }
+.btn.cinza { background: var(--cinza2); }
+.btn.fantasma { background: transparent; border: 1px solid #ffffff55; position: relative; z-index: 1; }
+.btn.link { background: none; color: var(--azul); padding: 4px 6px; text-transform: none; font-weight: 700; }
+.btn.perigo { color: var(--vermelho); margin-right: auto; }
+.btn.grande { width: 100%; padding: 14px; font-size: 16px; margin-top: 16px; }
+.btn.enorme { width: 100%; padding: 20px; font-size: 22px; margin-top: 22px; letter-spacing: 1px; box-shadow: 0 6px 18px #d7141a44; }
+.btn.pequeno { padding: 6px 10px; font-size: 12px; }
+.erro { color: var(--vermelho); font-weight: 700; min-height: 1em; white-space: pre-line; }
+.ok { color: var(--verde); font-weight: 700; }
+.dica { font-size: 13px; color: var(--cinza2); margin: 6px 0; line-height: 1.4; }
+
+/* ---------- entrar */
+.login { min-height: 100vh; display: grid; place-items: center; background: var(--cinza1) var(--textura); position: relative; overflow: hidden; padding: 16px; }
+.login::before { content: ''; position: absolute; left: -20vw; top: 0; bottom: 0; width: 60vw; background: var(--laranja1); clip-path: polygon(0 0, 60% 0, 100% 50%, 60% 100%, 0 100%, 40% 50%); opacity: .95; }
+.login-cartao { position: relative; background: var(--cinza1); padding: 28px 24px; width: min(420px, 100%); border-top: 6px solid var(--laranja1); box-shadow: 0 20px 60px #0006; border-radius: 4px; }
+.login label { color: var(--offwhite); }
+.login label small { color: #ffffffaa; }
+.marca { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.marca img { width: 64px; height: 64px; object-fit: contain; }
+.marca-titulo { font-size: 30px; font-weight: 900; color: #fff; letter-spacing: 3px; }
+.marca-sub { font-size: 11px; letter-spacing: 2px; color: var(--offwhite); opacity: .9; margin-top: 2px; }
+.dica-login { color: #ffffffaa; font-size: 12px; line-height: 1.4; }
+
+/* ---------- topo e abas */
+.topo { display: flex; align-items: center; gap: 10px; background: var(--cinza1) var(--textura); padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); border-bottom: 4px solid var(--laranja1); position: sticky; top: 0; z-index: 10; }
+.topo::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 90px; background: var(--laranja1); clip-path: polygon(40% 0, 100% 0, 100% 100%, 40% 100%, 75% 50%); }
+.topo-logo { width: 38px; height: 38px; object-fit: contain; }
+.topo-textos { flex: 1; min-width: 0; }
+.topo-titulo { color: #fff; font-weight: 900; letter-spacing: 2px; font-size: 18px; }
+.topo-titulo span { color: var(--laranja2); font-weight: 700; font-size: 12px; letter-spacing: 3px; }
+.topo-sub { color: var(--offwhite); font-size: 12px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conexao { color: #8bc34a; position: relative; z-index: 1; font-size: 14px; }
+.conexao.off { color: var(--vermelho); animation: piscar 1s infinite; }
+.abas { display: flex; background: var(--cinza2); overflow-x: auto; position: sticky; top: 58px; z-index: 9; scrollbar-width: none; }
+.abas button { flex: 1 0 auto; background: none; border: 0; color: #fff; font: inherit; font-size: 12px; font-weight: 700; padding: 8px 10px; border-bottom: 3px solid transparent; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
+.abas button span { text-transform: uppercase; letter-spacing: .4px; font-size: 10px; }
+.abas button.ativa { border-bottom-color: var(--laranja1); background: #0002; }
+.abas b { position: absolute; top: 3px; right: 6px; background: var(--vermelho); border-radius: 10px; padding: 0 6px; font-size: 11px; }
+.conteudo { padding: 12px; padding-bottom: max(24px, env(safe-area-inset-bottom)); max-width: 1100px; margin: 0 auto; }
+.barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.barra input[type=search] { flex: 1 1 200px; margin: 0; }
+.avisos { cursor: pointer; background: var(--vermelho); color: #fff; padding: 8px 12px; font-weight: 700; font-size: 13px; animation: piscarFundo 1.2s infinite; }
+.avisos div { margin: 2px 0; }
+
+/* ---------- acionar */
+.atalhos { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.atalhos button { font: inherit; font-size: 13px; border: 1px solid #0002; background: #fff; border-radius: 16px; padding: 6px 11px; cursor: pointer; color: var(--cinza1); }
+.atalhos button:active { background: var(--laranja1); color: #fff; }
+.grade-vtr { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.vtr { position: relative; background: #fff; border: 2px solid #0001; border-radius: 10px; padding: 10px; cursor: pointer; user-select: none; min-height: 84px; }
+.vtr input { position: absolute; opacity: 0; pointer-events: none; }
+.vtr .prefixo { font-weight: 900; font-size: 20px; letter-spacing: 1px; }
+.vtr .desc { font-size: 11px; color: var(--cinza2); text-transform: uppercase; }
+.vtr .gu { font-size: 12px; margin-top: 6px; line-height: 1.3; }
+.vtr.marcada { border-color: var(--vermelho); background: #fff1f0; box-shadow: 0 0 0 3px #d7141a33; }
+.vtr.marcada::after { content: '✔'; position: absolute; top: 6px; right: 8px; color: var(--vermelho); font-weight: 900; font-size: 18px; }
+.vtr.vazia { opacity: .5; cursor: not-allowed; }
+.vtr.em-chamado .prefixo::after { content: ' ⏱'; font-size: 14px; }
+
+/* ---------- cartões */
+.cartao { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 12px; border-left: 6px solid var(--laranja1); box-shadow: 0 1px 3px #0001; }
+.cartao.ok { border-left-color: var(--verde); }
+.cartao.alerta { border-left-color: var(--vermelho); }
+.cartao-topo { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+.cartao .natureza { font-size: 18px; font-weight: 900; }
+.cartao .meta { font-size: 12px; color: var(--cinza2); }
+.chamado-vtr { border-top: 1px dashed #0002; margin-top: 10px; padding-top: 10px; }
+.chamado-vtr .linha-vtr { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chamado-vtr .prefixo { font-weight: 900; font-size: 17px; }
+.placar { font-weight: 900; padding: 3px 10px; border-radius: 14px; background: var(--amarelo); color: #000; font-size: 13px; }
+.placar.todos { background: var(--verde); color: #fff; }
+.membros { list-style: none; padding: 0; margin: 8px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px; }
+.membros li { font-size: 14px; padding: 6px 8px; border-radius: 6px; background: #fff7e6; }
+.membros li.ciente { background: #e8f5e9; }
+.membros li small { color: var(--cinza2); }
+.alerta-linha { color: var(--vermelho); font-weight: 700; font-size: 13px; margin: 4px 0; }
+.acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.vazio { text-align: center; color: var(--cinza2); padding: 30px 10px; }
+
+.vtr-lista .membros li { background: #f5f1ed; }
+.icone-app { font-size: 12px; }
+
+table.tabela { width: 100%; border-collapse: collapse; background: #fff; font-size: 13px; }
+.tabela th, .tabela td { padding: 7px 8px; border-bottom: 1px solid #0001; text-align: left; vertical-align: top; }
+.tabela th { background: var(--cinza1); color: #fff; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; position: sticky; top: 0; }
+.tabela tr.falha td { color: var(--vermelho); }
+.rolagem { overflow-x: auto; }
+.etiqueta { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px; background: #0001; text-transform: uppercase; }
+.etiqueta.cbu { background: var(--azul); color: #fff; }
+.etiqueta.admin { background: var(--cinza1); color: #fff; }
+.etiqueta.inativo { background: var(--vermelho); color: #fff; }
+
+/* ---------- janelas */
+dialog.janela { overflow: auto; overscroll-behavior: contain; border: 0; border-radius: 12px; padding: 0; width: min(640px, 96vw); max-height: 92vh; box-shadow: 0 20px 60px #0007; }
+dialog.janela.larga { width: min(980px, 98vw); }
+dialog.janela::backdrop { background: #0009; }
+dialog.janela form { padding: 18px; }
+dialog h2 { margin-top: 0; border-bottom: 3px solid var(--laranja1); padding-bottom: 8px; }
+.botoes { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; align-items: center; }
+.grade-2 { display: grid; grid-template-columns: 1fr; gap: 0 14px; }
+.lista-escolha { max-height: 46vh; overflow: auto; border: 1px solid #0001; border-radius: 6px; margin-top: 8px; }
+.lista-escolha label { display: flex; align-items: center; gap: 10px; text-transform: none; font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--cinza1); padding: 9px 10px; margin: 0; border-bottom: 1px solid #0000000d; cursor: pointer; }
+.lista-escolha label input { width: 20px; height: 20px; margin: 0; flex: none; }
+.lista-escolha label small { color: var(--cinza2); margin-left: auto; text-align: right; }
+.lista-escolha label.marcado { background: #fff1e6; }
+.resumo-vtr { font-size: 15px; margin: 6px 0; }
+.resumo-natureza { font-size: 22px; font-weight: 900; color: var(--vermelho); margin: 4px 0 10px; }
+label.arquivo { display: inline-block; background: var(--laranja1); color: #fff; padding: 14px 18px; border-radius: 8px; cursor: pointer; font-size: 15px; }
+label.arquivo input { display: none; }
+.carregando { font-weight: 700; color: var(--azul); }
+
+/* proposta do planejamento */
+.prop-vtr { border: 1px solid #0001; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: #fff; }
+.prop-vtr .cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.prop-vtr .prefixo { font-weight: 900; font-size: 16px; }
+.fichas { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.ficha { display: inline-flex; align-items: center; gap: 4px; background: #e8f5e9; border-radius: 14px; padding: 4px 4px 4px 10px; font-size: 13px; }
+.ficha.manual { background: #e3ecfa; }
+.ficha small { color: var(--cinza2); font-size: 10px; }
+.ficha button { border: 0; background: #0001; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; font-weight: 900; color: var(--cinza1); }
+.prop-vtr select { width: auto; max-width: 100%; font-size: 13px; padding: 5px 8px; margin: 0; }
+.prop-bloco { background: #fff8e1; border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 13px; }
+.prop-bloco h3 { margin: 0 0 6px; }
+.prop-bloco li { margin: 3px 0; }
+
+@keyframes piscar { 50% { opacity: .2; } }
+@keyframes piscarFundo { 50% { background: #a10e13; } }
+
+@media (min-width: 700px) {
+  .grade-2 { grid-template-columns: 1fr 1fr; }
+  .grade-2 .btn { align-self: end; }
+  .conteudo { padding: 18px; }
+  .abas { top: 58px; }
+  .abas button { flex-direction: row; gap: 6px; font-size: 13px; padding: 11px 14px; }
+  .abas button span { font-size: 12px; }
+  .abas b { position: static; }
+}
+.grade-vtr > .vazio { grid-column: 1 / -1; }
+.abas-periodo { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.aba-periodo { border: 2px solid var(--cinza, #5b6770); background: #fff; border-radius: 999px; padding: 6px 14px; font-weight: 800; cursor: pointer; }
+.aba-periodo.ativa { background: var(--cinza, #5b6770); color: #fff; }
+.aba-periodo small { background: #f37021; color: #fff; border-radius: 6px; padding: 1px 5px; margin-left: 4px; font-size: 10px; }
+.prop-vtr .mais { margin: 0 6px; font-weight: 900; color: #f37021; }
+.prop-vtr.nao-cad { border-style: dashed; border-color: #f37021; }
+.ficha.pendente { background: #fff3e0; border: 1px dashed #f37021; }
+.ficha.pendente button { font-size: 12px; font-weight: 800; color: #c2410c; width: auto; padding: 0 4px; }
+.btn.mini { padding: 3px 8px; font-size: 12px; margin-left: 6px; }
+.aviso-txt { color: #b45309; }
+.tabela-faltam input { margin: 0; padding: 6px 8px; font-size: 14px; min-width: 70px; }
+.tabela-faltam td { padding: 3px 4px; }
+.tabela-faltam .nome-faltam { font-size: 14px; }
+.tabela-faltam input[name=cpf4] { width: 62px; min-width: 0; }
+.tabela-faltam input[name=matricula] { width: 100px; min-width: 0; }
+.ficha.confira { background: #fef9c3; border: 1px solid #eab308; }

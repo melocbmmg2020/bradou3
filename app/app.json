@@ -1,0 +1,119 @@
+{
+  "expo": {
+    "name": "Bradou",
+    "slug": "bradou-5bbm",
+    "version": "3.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icone.png",
+    "primaryColor": "#F47920",
+    "splash": {
+      "image": "./assets/images/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#434A4F"
+    },
+    "ios": {
+      "bundleIdentifier": "br.mg.cbmmg.bbm5.bradou",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "remote-notification",
+          "fetch",
+          "audio"
+        ],
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
+      }
+    },
+    "android": {
+      "package": "br.mg.cbmmg.bbm5.bradou",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icone-adaptativo.png",
+        "backgroundColor": "#F47920"
+      },
+      "permissions": [
+        "FOREGROUND_SERVICE",
+        "POST_NOTIFICATIONS",
+        "USE_FULL_SCREEN_INTENT",
+        "VIBRATE",
+        "WAKE_LOCK",
+        "RECEIVE_BOOT_COMPLETED",
+        "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-dev-client",
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notificacao.png",
+          "color": "#F47920",
+          "defaultChannel": "acionamento",
+          "sounds": [
+            "./assets/sounds/alarme.wav"
+          ],
+          "enableBackgroundRemoteNotifications": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": false
+          }
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O Bradou usa o flash (lanterna) do celular apenas para piscar durante o alarme de acionamento. Nenhuma foto ou vídeo é feito.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
+      "./plugins/withBradouIOS"
+    ],
+    "extra": {
+      "servidorPadrao": "https://bradou.seu-dominio.mg.gov.br",
+      "eas": {
+        "projectId": "COLOQUE-AQUI-O-PROJECT-ID-DO-EAS",
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "BradouNSE",
+                  "bundleIdentifier": "br.mg.cbmmg.bbm5.bradou.BradouNSE",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.br.mg.cbmmg.bbm5.bradou"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

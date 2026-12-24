@@ -1,0 +1,14 @@
+node_modules/
+# servidor
+server/data/
+# app Expo
+app/android/
+app/ios/
+app/dist/
+app/.expo/
+# app iPhone (xtool)
+ios-xtool/.build/
+ios-xtool/xtool/
+ios-xtool/.swiftpm/
+# programa do PC
+desktop/dist/
