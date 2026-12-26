@@ -103,8 +103,8 @@ class Servico extends EventEmitter {
   }
 
   config() {
-    const { segredoAudio, ...cfg } = this.store.db.config || {};
-    return { ...CONFIG_PADRAO, ...cfg };
+    const { segredoAudio, telegram, ...cfg } = this.store.db.config || {};
+    return { ...CONFIG_PADRAO, ...cfg, telegramUsuario: telegram?.usuario || '' };
   }
 
   // ------------------------------------------------------------------ chamado
@@ -186,7 +186,7 @@ class Servico extends EventEmitter {
         a.tentativas[id] = n;
         a.ultimoAlarme[id] = agora;
       }
-      if (!m || !m.pushToken) continue;
+      if (!m || (!m.pushToken && !m.telegramChatId)) continue;
       const rotulo = (juntos.length ? juntos : [ac]).map((a) => a.guarnicaoNome).join(' + ');
       const acMsg = rotulo === ac.guarnicaoNome ? ac : { ...ac, guarnicaoNome: rotulo };
       if (!audios.has(rotulo)) {
@@ -196,7 +196,8 @@ class Servico extends EventEmitter {
         } catch {}
         audios.set(rotulo, audio);
       }
-      msgs.push(push.montarAlarme(m, acMsg, oc, n, audios.get(rotulo)));
+      if (m.telegramChatId && this.telegram) this.telegram.alarme(m, acMsg, oc, n).catch(() => {});
+      if (m.pushToken) msgs.push(push.montarAlarme(m, acMsg, oc, n, audios.get(rotulo)));
     }
     this.store.marcar();
     if (msgs.length) Promise.resolve(this.enviarPush(msgs)).catch(() => {});
@@ -213,7 +214,7 @@ class Servico extends EventEmitter {
   }
 
   /** A POSTOS: o militar acordou e está indo para a viatura (vale para todas as viaturas dele nesta ocorrência). */
-  darCiencia(militar, acionamentoId) {
+  darCiencia(militar, acionamentoId, origem = 'app') {
     const s = this.store;
     const ac = s.acionamento(acionamentoId);
     if (!ac) throw erro(404, 'Acionamento não encontrado');
@@ -225,7 +226,8 @@ class Servico extends EventEmitter {
     for (const a of juntos) {
       if (a.ciencias[militar.id]) continue;
       a.ciencias[militar.id] = agora;
-      a.eventos.push({ ts: agora, tipo: 'A_POSTOS', militarId: militar.id, texto: `${nomeDe(militar)} a postos` });
+      a.origemCiencia = { ...(a.origemCiencia || {}), [militar.id]: origem };
+      a.eventos.push({ ts: agora, tipo: 'A_POSTOS', militarId: militar.id, texto: `${nomeDe(militar)} a postos${origem === 'telegram' ? ' (Telegram)' : ''}` });
       const n = a.membros.filter((id) => a.ciencias[id]).length;
       if (n === a.membros.length && a.status === STATUS.ACIONADA) {
         a.status = STATUS.A_POSTOS;
@@ -235,6 +237,7 @@ class Servico extends EventEmitter {
       }
     }
     s.marcar();
+    this.emit('aPostos', { militarId: militar.id, ocorrenciaId: ac.ocorrenciaId });
     this.emit('mudou', { tipo: 'acionamento', id: ac.id });
     return ac;
   }
@@ -499,9 +502,11 @@ class Servico extends EventEmitter {
         matricula: m ? m.matricula : '',
         ciente: !!ac.ciencias[id],
         cienteEm: ac.ciencias[id] || null,
+        origem: (ac.origemCiencia || {})[id] || null,
         temPush: !!(m && m.pushToken),
         semConexao: !!(m && this.conexaoDe(m)?.semConexao),
-        semApp: !!(m && !m.pushToken && !this.contatos.has(m.id)),
+        temTelegram: !!(m && m.telegramChatId),
+        semApp: !!(m && !m.pushToken && !m.telegramChatId && !this.contatos.has(m.id)),
       };
     });
     const alertas = ac.encerradoEm
@@ -588,8 +593,8 @@ function normalizarPapel(p) {
 }
 
 function publico(m) {
-  const { senhaHash, pushToken, bloqueio, ...resto } = m;
-  return { ...resto, temPush: !!pushToken };
+  const { senhaHash, pushToken, bloqueio, telegramChatId, telegramCodigo, ...resto } = m;
+  return { ...resto, temPush: !!pushToken, temTelegram: !!telegramChatId };
 }
 
 function resumo(m) {

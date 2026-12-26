@@ -121,6 +121,12 @@
             <label>iPhone sem conexão após (s)<input name="semConexaoSeg" type="number" min="30" /></label>
             <button class="btn laranja" type="submit">Salvar ajustes</button>
           </form>
+          <form id="form-telegram" class="grade-2">
+            <label>Telegram (iPhone): chave do robô criada no @BotFather
+              <input name="token" type="password" autocomplete="off" placeholder="1234567890:AAH... (em branco desliga)" /></label>
+            <button class="btn azul" type="submit">Salvar robô do Telegram</button>
+            <p class="dica" id="ok-telegram"></p>
+          </form>
           <form id="form-senha" class="grade-2">
             <label>Senha atual do administrador<input name="atual" type="password" autocomplete="current-password" /></label>
             <label>Nova senha (mín. 8)<input name="nova" type="password" autocomplete="new-password" /></label>
@@ -198,6 +204,13 @@
       <div id="bloco-push" class="bloco-push" hidden>
         <div><b>Push no celular:</b> <span id="estado-push"></span></div>
         <button class="btn cinza pequeno" type="button" id="testar-push">🔔 Testar push</button>
+      </div>
+      <div id="bloco-telegram" class="bloco-push" hidden>
+        <div><b>Telegram (iPhone):</b> <span id="estado-telegram"></span></div>
+        <span>
+          <button class="btn cinza pequeno" type="button" id="testar-telegram">✈️ Testar Telegram</button>
+          <button class="btn link perigo" type="button" id="desligar-telegram">desconectar</button>
+        </span>
       </div>
       <p class="erro" id="erro-militar"></p>
       <div class="botoes">

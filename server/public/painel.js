@@ -185,6 +185,9 @@ function ligarEventos() {
   $('#form-militar').addEventListener('submit', salvarMilitar);
   $('#excluir-militar').addEventListener('click', excluirMilitar);
   $('#testar-push').addEventListener('click', testarPush);
+  $('#testar-telegram').addEventListener('click', testarTelegram);
+  $('#desligar-telegram').addEventListener('click', desligarTelegram);
+  $('#form-telegram').addEventListener('submit', salvarTelegram);
   $('#abrir-lote').addEventListener('click', () => {
     $('#erro-lote').textContent = '';
     $('#dlg-lote').showModal();
@@ -238,6 +241,7 @@ function renderizar() {
   if (eu.papel === 'admin' && !$('#form-config').dataset.carregado) {
     for (const [k, v] of Object.entries(estado.config)) if ($('#form-config').elements[k]) $('#form-config').elements[k].value = v;
     $('#form-config').dataset.carregado = '1';
+    if (estado.config.telegramUsuario) $('#ok-telegram').textContent = `✅ Robô @${estado.config.telegramUsuario} ativo.`;
   }
 }
 
@@ -288,7 +292,7 @@ function htmlAcionamento(a, ativo) {
       <span class="meta ${correndo ? 'tempo' : ''}" data-desde="${a.tempos.acionadaEm}">${h(tempo)}${a.encerradoEm ? ' · encerrado ' + hora(a.encerradoEm) : ''}</span></div>
     ${a.alertas.map((x) => `<div class="alerta-linha">${h(x.msg)}</div>`).join('')}
     <ul class="membros">${a.membrosDetalhe
-      .map((m) => `<li class="${m.ciente ? 'ciente' : ''}">${m.ciente ? '✅' : '⏳'} ${h(`${m.posto} ${m.nome}`.trim())} ${m.ciente ? `<small>${duracao(m.cienteEm - a.tempos.acionadaEm)}</small>` : m.semConexao || m.semApp ? '<small>📵</small>' : ''}</li>`)
+      .map((m) => `<li class="${m.ciente ? 'ciente' : ''}">${m.ciente ? '✅' : '⏳'} ${h(`${m.posto} ${m.nome}`.trim())} ${m.ciente ? `<small>${duracao(m.cienteEm - a.tempos.acionadaEm)}${m.origem === 'telegram' ? ' · ✈️ Telegram' : ''}</small>` : m.semConexao || m.semApp ? '<small>📵</small>' : m.temTelegram && !m.temPush ? '<small title="Recebe pelo Telegram">✈️</small>' : ''}</li>`)
       .join('')}</ul>
     ${ativo ? `<div class="acoes">${todos ? '' : `<button class="btn azul pequeno" data-acao="realarmar" data-id="${a.id}" type="button">🔔 Reenviar alarme</button>`}<button class="btn cinza pequeno" data-acao="encerrar" data-id="${a.id}" type="button">Encerrar ${h(a.guarnicaoNome)}</button></div>` : ''}
   </div>`;
@@ -344,7 +348,8 @@ function iconeApp(m) {
   if (m.conexao && m.conexao.semConexao) return '<span class="icone-app" title="iPhone sem conexão">📵</span>';
   if (m.temPush && m.ultimoPush && m.ultimoPush.ok === false)
     return `<span class="icone-app" title="O último push NÃO chegou: ${h(m.ultimoPush.erro || '')}">📱⚠️</span>`;
-  if (m.temPush || m.conexao) return '<span class="icone-app" title="App instalado">📱</span>';
+  if (m.temPush || m.conexao) return `<span class="icone-app" title="App instalado">📱${m.temTelegram ? '✈️' : ''}</span>`;
+  if (m.temTelegram) return '<span class="icone-app" title="Conectado pelo Telegram">✈️</span>';
   return '<span class="icone-app" title="Ainda não entrou no app">⚪</span>';
 }
 
@@ -358,7 +363,7 @@ function renderizarMilitares() {
           return `<tr data-mil="${m.id}" role="button"><td><b>${h(nomeMil(m))}</b><br><small>${h(m.nome)}</small></td><td>${h(m.matricula)}</td><td>${vs.length ? vs.map((v) => h(v.prefixo)).join(' + ') : '—'}</td><td>${iconeApp(m)}</td>
           <td><span class="etiqueta ${m.papel}">${m.papel === 'cbu' ? 'CBU/Oficial' : m.papel === 'admin' ? 'Admin' : 'Militar'}</span>${m.ativo === false ? ' <span class="etiqueta inativo">inativo</span>' : ''}</td></tr>`;
         })
-        .join('')}</tbody></table></div><p class="dica">📱 app instalado · 📱⚠️ o último push não chegou (toque para ver) · ⚪ ainda não entrou no app · 📵 iPhone sem conexão. Toque no militar para editar.</p>`
+        .join('')}</tbody></table></div><p class="dica">📱 app instalado · 📱⚠️ o último push não chegou (toque para ver) · ✈️ conectado pelo Telegram · ⚪ ainda não entrou no app · 📵 iPhone sem conexão. Toque no militar para editar.</p>`
     : '<p class="vazio">Nenhum militar encontrado.</p>';
 }
 
@@ -499,9 +504,53 @@ function textoPush(m) {
 
 function mostrarEstadoPush(m) {
   $('#bloco-push').hidden = !m;
+  $('#bloco-telegram').hidden = !m;
   if (!m) return;
   $('#estado-push').textContent = textoPush(m);
   $('#testar-push').disabled = !m.temPush;
+  $('#estado-telegram').textContent = textoTelegram(m);
+  $('#testar-telegram').hidden = $('#desligar-telegram').hidden = !m.temTelegram;
+}
+
+function textoTelegram(m) {
+  const bot = estado.config.telegramUsuario;
+  if (!bot) return 'robô não configurado (administrador: ACESSOS → Ajustes → Telegram)';
+  if (!m.temTelegram) return `não conectado. No Telegram, o militar abre @${bot} e manda o número BM e a senha (4 primeiros do CPF).`;
+  const desde = m.telegramDesde ? ` desde ${new Date(m.telegramDesde).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '';
+  const ult = m.ultimoTelegram && m.ultimoTelegram.ok === false ? ` · ❌ último envio falhou: ${m.ultimoTelegram.erro}` : '';
+  return `✈️ conectado${desde}${ult}`;
+}
+
+async function testarTelegram() {
+  if (!militarEdicao) return;
+  $('#estado-telegram').textContent = '⏳ enviando…';
+  try {
+    const r = await api('POST', `/api/militares/${militarEdicao.id}/testar-telegram`);
+    $('#estado-telegram').textContent = r.ok ? '✅ enviado. Confira se chegou no Telegram do militar com o iPhone bloqueado.' : `❌ ${r.erro}`;
+  } catch (err) {
+    $('#estado-telegram').textContent = `❌ ${err.message}`;
+  }
+}
+
+async function desligarTelegram() {
+  if (!militarEdicao || !(await perguntar(`Desconectar o Telegram de ${nomeMil(militarEdicao)}? Ele para de receber acionamentos por lá.`))) return;
+  await api('DELETE', `/api/militares/${militarEdicao.id}/telegram`);
+  $('#estado-telegram').textContent = 'desconectado.';
+  $('#testar-telegram').hidden = $('#desligar-telegram').hidden = true;
+}
+
+async function salvarTelegram(e) {
+  e.preventDefault();
+  const token = e.target.elements.token.value.trim();
+  if (!token && !(await perguntar('Campo vazio: desligar o robô do Telegram? Os militares com iPhone param de receber.'))) return;
+  $('#ok-telegram').textContent = '⏳ conferindo a chave no Telegram…';
+  try {
+    const r = await api('POST', '/api/admin/telegram', { token });
+    e.target.elements.token.value = '';
+    $('#ok-telegram').textContent = r.ativo ? `✅ Robô @${r.usuario} ativo. Os militares com iPhone abrem @${r.usuario} no Telegram e mandam o número BM e a senha.` : 'Telegram desligado.';
+  } catch (err) {
+    $('#ok-telegram').textContent = `❌ ${err.message}`;
+  }
 }
 
 async function testarPush() {
@@ -799,7 +848,7 @@ async function baixarCsv() {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-const NOMES_APP = { painel: 'Central (navegador)', expo: 'App Android', 'ios-sideload': 'App iPhone', 'central-pc': 'Programa do PC' };
+const NOMES_APP = { telegram: '✈️ Telegram', painel: 'Central (navegador)', expo: 'App Android', 'ios-sideload': 'App iPhone', 'central-pc': 'Programa do PC' };
 
 async function carregarAcessos() {
   try {

@@ -10,6 +10,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Store } = require('./store');
+const { Telegram } = require('./telegram');
 const { Servico, publico, erro, nomeDe, normalizarPapel, NIVEL, ROTULO_PAPEL, CONFIG_PADRAO } = require('./servico');
 const auth = require('./auth');
 const { Voz } = require('./voz');
@@ -23,6 +24,7 @@ const TENTATIVAS_MAX = 5; // erros seguidos de senha antes de bloquear
 const BLOQUEIO_MIN = 15;
 
 function criarApp({ store, servico, voz }) {
+  if (!servico.telegram) new Telegram(store, servico);
   const clientesSSE = new Map(); // res -> militar
   let pendenteSSE = null;
   servico.on('mudou', () => {
@@ -178,6 +180,17 @@ function criarApp({ store, servico, voz }) {
 
   rota('POST', '/api/militares', 'cbu', ({ eu, corpo }) => ({ militar: publico(servico.salvarMilitar({ ...corpo, papelObrigatorio: true }, eu)) }));
   rota('POST', '/api/militares/:id/testar-push', 'cbu', ({ params }) => servico.testarPush(params.id));
+  // Telegram (iPhone): robô configurado pelo administrador; o militar entra no robô com número BM + senha
+  const militarOu404 = (id) => store.militar(id) || (() => { throw erro(404, 'Militar não encontrado'); })();
+  rota('POST', '/api/militares/:id/testar-telegram', 'cbu', ({ params }) => servico.telegram.testar(militarOu404(params.id)));
+  rota('DELETE', '/api/militares/:id/telegram', 'cbu', ({ params }) => (servico.telegram.desligar(militarOu404(params.id)), { ok: true }));
+  rota('POST', '/api/admin/telegram', 'admin', async ({ corpo }) => {
+    try {
+      return await servico.telegram.configurar(corpo.token);
+    } catch (e) {
+      throw erro(e.status || 500, e.message);
+    }
+  });
   rota('DELETE', '/api/militares/:id', 'cbu', ({ eu, params }) => (servico.removerMilitar(params.id, eu), { ok: true }));
 
   // Importação em lote: uma linha por militar
@@ -407,6 +420,8 @@ function iniciar() {
   const voz = new Voz({ urlPublica: process.env.PUBLIC_URL, segredo: process.env.AUDIO_SEGREDO || store.db.config.segredoAudio });
   const servico = new Servico(store, { urlAudio: (ac, oc) => voz.preparar(ac, oc) });
   const app = criarApp({ store, servico, voz });
+  servico.telegram.iniciar();
+  if (servico.telegram.ativo()) console.log(`Telegram: robô @${servico.telegram.usuario()} ativo`);
   console.log(voz.ativo() ? `Áudio falado (iPhone): ativo, motor "${require('./voz').motor()}"` : 'Áudio falado (iPhone): desativado — defina PUBLIC_URL');
   setInterval(() => servico.tick(), 5000).unref();
   const srv = http.createServer(app.tratar);
