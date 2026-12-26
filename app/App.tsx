@@ -40,6 +40,7 @@ export default function App() {
   const [diag, setDiag] = useState<Diagnostico>(DIAG_INICIAL);
   const [atualizando, setAtualizando] = useState(false);
   const [teste, setTeste] = useState(false);
+  const [erroPush, setErroPush] = useState('');
   const [central, setCentral] = useState(false);
   const estadoRef = useRef<EstadoMilitar | null>(null);
 
@@ -54,6 +55,16 @@ export default function App() {
       }
       setPronto(true);
     })();
+  }, []);
+
+  // Registro do push: sem ele o alarme NÃO toca com o celular bloqueado. O erro aparece na tela.
+  const tentarPush = useCallback(async () => {
+    try {
+      const t = await registrarPush();
+      setErroPush(t ? '' : 'Notificações não permitidas para o Bradou');
+    } catch (e: any) {
+      setErroPush(String(e?.message || e || 'erro desconhecido'));
+    }
   }, []);
 
   const atualizarDiag = useCallback(async (erroRede = '') => {
@@ -85,7 +96,7 @@ export default function App() {
   // ---------------------------------------------------------- ciclo
   useEffect(() => {
     if (!militar) return;
-    registrarPush().catch((e) => console.warn('push', e?.message));
+    tentarPush();
     atualizar();
     let timer: ReturnType<typeof setTimeout>;
     const laço = () => {
@@ -208,10 +219,12 @@ export default function App() {
           <Inicio
             estado={estado}
             diag={diag}
+            erroPush={erroPush}
+            aoTentarPush={tentarPush}
             atualizando={atualizando}
             aoAtualizar={async () => {
               setAtualizando(true);
-              await atualizar();
+              await Promise.all([atualizar(), tentarPush()]);
               setAtualizando(false);
             }}
             aoCorrigirPermissoes={corrigirPermissoes}

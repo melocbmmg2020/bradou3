@@ -9,6 +9,8 @@ export type Diagnostico = { notificacoes: boolean; telaCheia: boolean; erroRede:
 type Props = {
   estado: EstadoMilitar | null;
   diag: Diagnostico;
+  erroPush: string;
+  aoTentarPush: () => void;
   atualizando: boolean;
   aoAtualizar: () => void;
   aoCorrigirPermissoes: () => void;
@@ -64,6 +66,13 @@ export default function Inicio(p: Props) {
               </Text>
             ))}
             <Text style={e.pendenciaAcao}>Toque para corrigir</Text>
+          </Pressable>
+        )}
+        {!!p.erroPush && (
+          <Pressable style={e.pendencia} onPress={p.aoTentarPush}>
+            <Text style={e.pendenciaTxt}>⚠ Alarme com o celular BLOQUEADO não está ativo (push não registrado)</Text>
+            <Text style={[e.pendenciaTxt, { fontWeight: '400', fontSize: 12 }]}>Motivo: {p.erroPush}</Text>
+            <Text style={e.pendenciaAcao}>Toque para tentar de novo</Text>
           </Pressable>
         )}
         {!!diag.erroRede && <Text style={e.erroRede}>{diag.erroRede}</Text>}
