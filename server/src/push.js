@@ -11,7 +11,7 @@ function montarAlarme(militar, ac, oc, tentativa, audio) {
   const critico = process.env.IOS_CRITICAL === '1';
   const titulo = `🚨 ACIONAMENTO — ${ac.guarnicaoNome}`;
   const corpo = `${oc.natureza}${oc.mensagem ? ' · ' + oc.mensagem : ''}`;
-  return {
+  const msg = {
     to: militar.pushToken,
     title: titulo,
     body: tentativa > 1 ? `[${tentativa}º aviso] ${corpo}` : corpo,
@@ -39,6 +39,19 @@ function montarAlarme(militar, ac, oc, tentativa, audio) {
     },
     categoryId: 'acionamento',
   };
+  if (militar.plataforma === 'android') return soDados(msg);
+  return msg;
+}
+
+/**
+ * Android: o acionamento vai SÓ COM DADOS (sem título/texto). Com título, o
+ * Google entrega como "notificação" e, com a tela bloqueada, o próprio Android
+ * a exibe sem acordar o app: tocava só o som do canal, sem voz, lanterna nem
+ * tela de alarme. Só com dados, o alarme nativo do Bradou é sempre chamado.
+ */
+function soDados(msg) {
+  const { title, body, sound, channelId, mutableContent, interruptionLevel, categoryId, ...resto } = msg;
+  return { ...resto, data: { ...msg.data, titulo: title, corpo: body } };
 }
 
 function montarAviso(militar, titulo, corpo, data) {
