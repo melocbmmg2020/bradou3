@@ -302,3 +302,21 @@ Para cada iPhone:
 - Militar do PDF aparece como "sem cadastro" mas já está cadastrado: confira se o
   **nome de guerra** no cadastro está igual ao do planejamento (ex.: `FELIPE CASTRO`).
 - Mande para o Claude o texto do erro ou um print da tela.
+
+---
+
+## iPhone pelo Telegram (grátis)
+
+### Uma vez, o administrador cria o robô
+1. No Telegram, abra **@BotFather** → **Iniciar** → mande `/newbot`.
+2. Nome: `Bradou 5º BBM`. Usuário: um nome terminado em `bot` (ex.: `bradou5bbm_bot`).
+3. Copie a **chave** que ele mandar (números:letras). Não mande para ninguém.
+4. Na central: **ACESSOS** → **Ajustes** → cole em **Telegram (iPhone)** → **Salvar robô do Telegram**.
+
+### Cada militar com iPhone
+1. Instale o **Telegram** (App Store) e abra o robô (ex.: `@bradou5bbm_bot`) → **Iniciar**.
+2. Mande o **número BM**; depois a **senha** (4 primeiros números do CPF). A mensagem da senha é apagada.
+3. Siga as 4 instruções que o robô manda (som de alarme, Foco, chave do silencioso).
+4. Na central, em **MILITARES**, ele aparece com ✈️. Use **✈️ Testar Telegram** com o iPhone bloqueado.
+
+No acionamento chega a mensagem com a natureza, o complemento e o botão **✅ A POSTOS**, reenviada até ele tocar. Na central aparece **✅ … · ✈️ Telegram**.
