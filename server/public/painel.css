@@ -182,3 +182,6 @@ label.arquivo input { display: none; }
 .bloco-push { display: flex; gap: .6rem; align-items: center; justify-content: space-between; flex-wrap: wrap;
   background: #f4efe9; border-radius: 8px; padding: .55rem .7rem; margin: .4rem 0; font-size: .9rem; }
 .bloco-push #estado-push { overflow-wrap: anywhere; }
+
+.janela.pequena { max-width: 420px; }
+.texto-pergunta { font-size: 1.05rem; line-height: 1.4; margin: .2rem 0 1rem; white-space: pre-line; }

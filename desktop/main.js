@@ -168,7 +168,10 @@ function abrirPainel() {
   painel.on('page-title-updated', (_e, titulo) => {
     if (titulo.startsWith('⚠') && !painel.isFocused()) painel.flashFrame(true);
   });
-  painel.on('focus', () => painel.flashFrame(false));
+  painel.on('focus', () => {
+    painel.flashFrame(false);
+    painel.webContents.focus(); // devolve o teclado à página (campos voltam a aceitar digitação)
+  });
 
   // FECHAR: só com senha de administrador
   painel.on('close', (e) => {

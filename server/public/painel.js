@@ -115,7 +115,7 @@ function conectar() {
 // ------------------------------------------------------------------ eventos
 function ligarEventos() {
   $('#avisos').addEventListener('click', () => mostrarAba('andamento'));
-  $('#btn-sair').addEventListener('click', () => confirm('Sair da central?') && sair());
+  $('#btn-sair').addEventListener('click', async () => (await perguntar('Sair da central?')) && sair());
   $('#abas').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-aba]');
     if (b) mostrarAba(b.dataset.aba);
@@ -149,13 +149,13 @@ function ligarEventos() {
       if (acao === 'realarmar') {
         const r = await api('POST', `/api/acionamentos/${id}/realarmar`);
         b.textContent = `Reenviado (${r.enviados})`;
-      } else if (acao === 'encerrar' && confirm('Encerrar este acionamento? O alarme para de ser reenviado.')) {
+      } else if (acao === 'encerrar' && await perguntar('Encerrar este acionamento? O alarme para de ser reenviado.')) {
         await api('POST', `/api/acionamentos/${id}/encerrar`);
-      } else if (acao === 'encerrar-chamado' && confirm('Encerrar o chamado em todas as viaturas?')) {
+      } else if (acao === 'encerrar-chamado' && await perguntar('Encerrar o chamado em todas as viaturas?')) {
         for (const aid of id.split(',')) await api('POST', `/api/acionamentos/${aid}/encerrar`);
       }
     } catch (err) {
-      alert(err.message);
+      avisar(err.message);
     }
   });
 
@@ -458,7 +458,7 @@ async function salvarViatura(e) {
 }
 
 async function excluirViatura() {
-  if (!viaturaEdicao || !confirm(`Excluir a viatura ${viaturaEdicao.prefixo}?`)) return;
+  if (!viaturaEdicao || !await perguntar(`Excluir a viatura ${viaturaEdicao.prefixo}?`)) return;
   await api('DELETE', `/api/viaturas/${viaturaEdicao.id}`);
   $('#dlg-viatura').close();
 }
@@ -538,7 +538,7 @@ async function salvarMilitar(e) {
 }
 
 async function excluirMilitar() {
-  if (!militarEdicao || !confirm(`Excluir ${nomeMil(militarEdicao)}? Ele sai de todas as viaturas e perde o acesso.`)) return;
+  if (!militarEdicao || !await perguntar(`Excluir ${nomeMil(militarEdicao)}? Ele sai de todas as viaturas e perde o acesso.`)) return;
   try {
     await api('DELETE', `/api/militares/${militarEdicao.id}`);
     $('#dlg-militar').close();
@@ -582,7 +582,7 @@ function passoImportar(n) {
 function lerPdf(e) {
   const arq = e.target.files[0];
   if (!arq) return;
-  if (arq.size > 15e6) return alert('PDF muito grande (máx. 15 MB).');
+  if (arq.size > 15e6) return avisar('PDF muito grande (máx. 15 MB).');
   const leitor = new FileReader();
   leitor.onload = () => lerPlanejamento({ pdfBase64: String(leitor.result).split(',')[1] });
   leitor.readAsDataURL(arq);
@@ -603,7 +603,7 @@ async function lerPlanejamento(corpo, manterPeriodo) {
     desenharProposta();
   } catch (err) {
     $('#importar-carregando').hidden = true;
-    alert(err.message);
+    avisar(err.message);
   }
 }
 
@@ -739,12 +739,12 @@ async function salvarFaltam(e) {
 }
 
 async function cadastrarViaturas(prefixos) {
-  if (!confirm(`Cadastrar ${prefixos.length > 1 ? `as viaturas ${prefixos.join(', ')}` : `a viatura ${prefixos[0]}`}?`)) return;
+  if (!await perguntar(`Cadastrar ${prefixos.length > 1 ? `as viaturas ${prefixos.join(', ')}` : `a viatura ${prefixos[0]}`}?`)) return;
   try {
     for (const prefixo of prefixos) await api('POST', '/api/viaturas', { prefixo });
     await lerPlanejamento(ultimoCorpo, true);
   } catch (err) {
-    alert(err.message);
+    avisar(err.message);
   }
 }
 
@@ -773,7 +773,7 @@ async function aplicarPlanejamento() {
     if (limpar) msg.push('Quem não está no planejamento sai das viaturas.');
     if (proximos.length) msg.push(`Às ${proximos.map((x) => horaTxt(x.inicio)).join(', ')} troca sozinho para o próximo período.`);
     if (pend) msg.push(`Atenção: ${pend} nome(s) ainda sem cadastro não vão receber o alarme.`);
-    if (!confirm(msg.join('\n\n'))) return;
+    if (!await perguntar(msg.join('\n\n'))) return;
     await api('POST', '/api/planejamento/aplicar', { atribuicoes, limparOutras: limpar, rotulo: p.rotulo, proximos });
     $('#dlg-importar').close();
     mostrarAba('viaturas');
@@ -783,14 +783,14 @@ async function aplicarPlanejamento() {
 }
 
 async function cancelarTrocas() {
-  if (!confirm('Cancelar a troca automática de período?')) return;
+  if (!await perguntar('Cancelar a troca automática de período?')) return;
   await api('POST', '/api/planejamento/cancelar-trocas', {});
 }
 
 // ------------------------------------------------------------------ histórico / acessos / ajustes
 async function baixarCsv() {
   const r = await fetch('/api/relatorio', { headers: { Authorization: `Bearer ${token}` } });
-  if (!r.ok) return alert('Não foi possível gerar a planilha');
+  if (!r.ok) return avisar('Não foi possível gerar a planilha');
   const url = URL.createObjectURL(await r.blob());
   const a = Object.assign(document.createElement('a'), { href: url, download: `bradou-chamados-${new Date().toISOString().slice(0, 10)}.csv` });
   document.body.append(a);
@@ -845,3 +845,25 @@ setInterval(() => {
 }, 1000);
 
 iniciar();
+
+// ------------------------------------------------------------------ caixas de mensagem
+// Janelas da própria página no lugar de confirm()/alert(): no Bradou Central
+// (Electron/Windows), depois de uma caixa do sistema o teclado parava de
+// escrever nos campos (natureza, complemento) até reiniciar o programa.
+function perguntar(texto, { ok = 'OK', cancelar = 'Cancelar' } = {}) {
+  return new Promise((resolver) => {
+    const dlg = $('#dlg-pergunta');
+    $('#texto-pergunta').textContent = texto;
+    $('#pergunta-ok').textContent = ok;
+    $('#pergunta-cancelar').hidden = !cancelar;
+    if (cancelar) $('#pergunta-cancelar').textContent = cancelar;
+    dlg.returnValue = '';
+    dlg.addEventListener('close', () => resolver(dlg.returnValue === 'ok'), { once: true });
+    dlg.showModal();
+    $('#pergunta-ok').focus();
+  });
+}
+
+function avisar(texto) {
+  return perguntar(texto, { cancelar: null });
+}
