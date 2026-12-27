@@ -38,6 +38,7 @@ function montar() {
   };
   const cbu = mil('900', 'CBU', '9999');
   cbu.papel = 'cbu';
+  cbu.unidadeId = store.db.unidades[0].id;
   return { store, servico, telegram, tg, mil, cbu, avancar: (ms) => (agora += ms) };
 }
 
@@ -81,7 +82,7 @@ test('telegram: acionamento chega com botão A POSTOS, reenvia e o botão vale c
   const m = mil('1793215', 'MELO', '1234');
   const outro = mil('2000', 'GABRIEL', '1111');
   await telegram.tratar(mensagem(55, '1793215 1234'));
-  const v = servico.salvarViatura({ prefixo: 'ABTS 8576' }, cbu);
+  const v = servico.salvarViatura({ prefixo: 'ABTS 8576', unidadeId: cbu.unidadeId }, cbu);
   servico.definirMembros(v, [m.id, outro.id], cbu);
 
   const { acionamentos } = servico.acionar({ natureza: 'Incêndio em edificação', mensagem: 'Rua Tal, 100', viaturaIds: [v.id] }, cbu);
@@ -129,7 +130,7 @@ test('telegram: militar que bloqueou o robô é desconectado e a central mostra 
   const m = mil('1793215', 'MELO', '1234');
   await telegram.tratar(mensagem(55, '1793215 1234'));
   tg.bloqueados.add(55);
-  const v = servico.salvarViatura({ prefixo: 'UR 1045' }, cbu);
+  const v = servico.salvarViatura({ prefixo: 'UR 1045', unidadeId: cbu.unidadeId }, cbu);
   servico.definirMembros(v, [m.id], cbu);
   servico.acionar({ natureza: 'Resgate', viaturaIds: [v.id] }, cbu);
   await new Promise((ok) => setTimeout(ok, 10));

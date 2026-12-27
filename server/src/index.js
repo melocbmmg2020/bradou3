@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Store } = require('./store');
 const { Telegram } = require('./telegram');
-const { Servico, publico, erro, nomeDe, normalizarPapel, NIVEL, ROTULO_PAPEL, CONFIG_PADRAO } = require('./servico');
+const { Servico, publico, erro, nomeDe, normalizarPapel, NIVEL, ROTULO_PAPEL, CONFIG_PADRAO, permissoes, podeAcionarViatura, podeEditarGuarnicao } = require('./servico');
 const auth = require('./auth');
 const { Voz } = require('./voz');
 const { lerPlanejamento } = require('./planejamento');
@@ -175,10 +175,19 @@ function criarApp({ store, servico, voz }) {
     return { ocorrencia: r.ocorrencia, acionamentos: r.acionamentos.map((a) => servico.detalharAcionamento(a)) };
   });
 
-  rota('POST', '/api/acionamentos/:id/realarmar', 'cbu', ({ params }) => ({ enviados: servico.realarmar(params.id) }));
-  rota('POST', '/api/acionamentos/:id/encerrar', 'cbu', ({ eu, params }) => servico.detalharAcionamento(servico.encerrar(params.id, eu)));
+  const acionamentoDoMeuEscopo = (eu, id) => {
+    const ac = store.acionamento(id);
+    if (!ac) throw erro(404, 'Acionamento não encontrado');
+    const v = store.viatura(ac.viaturaId);
+    if (!podeAcionarViatura(eu, v || {})) throw erro(403, 'Esta viatura não é da sua unidade');
+    return ac;
+  };
+  rota('POST', '/api/acionamentos/:id/realarmar', 'cbu', ({ eu, params }) => (acionamentoDoMeuEscopo(eu, params.id), { enviados: servico.realarmar(params.id) }));
+  rota('POST', '/api/acionamentos/:id/encerrar', 'cbu', ({ eu, params }) => (acionamentoDoMeuEscopo(eu, params.id), servico.detalharAcionamento(servico.encerrar(params.id, eu))));
 
-  rota('POST', '/api/militares', 'cbu', ({ eu, corpo }) => ({ militar: publico(servico.salvarMilitar({ ...corpo, papelObrigatorio: true }, eu)) }));
+  rota('POST', '/api/militares/transferir', 'admin', ({ eu, corpo }) => ({ transferidos: servico.transferirMilitares(corpo.ids, corpo.unidadeId, eu) }));
+  rota('POST', '/api/militares/lotacao-pelas-guarnicoes', 'admin', ({ eu }) => ({ definidos: servico.lotacaoPelasGuarnicoes(eu) }));
+  rota('POST', '/api/militares', 'admin', ({ eu, corpo }) => ({ militar: publico(servico.salvarMilitar({ ...corpo, papelObrigatorio: true }, eu)) }));
   rota('POST', '/api/militares/:id/testar-push', 'cbu', ({ params }) => servico.testarPush(params.id));
   // Telegram (iPhone): robô configurado pelo administrador; o militar entra no robô com número BM + senha
   const militarOu404 = (id) => store.militar(id) || (() => { throw erro(404, 'Militar não encontrado'); })();
@@ -191,18 +200,18 @@ function criarApp({ store, servico, voz }) {
       throw erro(e.status || 500, e.message);
     }
   });
-  rota('DELETE', '/api/militares/:id', 'cbu', ({ eu, params }) => (servico.removerMilitar(params.id, eu), { ok: true }));
+  rota('DELETE', '/api/militares/:id', 'admin', ({ eu, params }) => (servico.removerMilitar(params.id, eu), { ok: true }));
 
   // Importação em lote: uma linha por militar
   //   número;nome completo;nome de guerra;posto;4 primeiros do CPF[;papel]
-  rota('POST', '/api/militares/importar', 'cbu', ({ eu, corpo }) => {
+  rota('POST', '/api/militares/importar', 'admin', ({ eu, corpo }) => {
     const resultado = { criados: 0, atualizados: 0, erros: [] };
     // formato da tela "cadastrar quem falta" do planejamento: [{ matricula, nome, nomeGuerra, posto, cpf4 }]
     if (Array.isArray(corpo.militares)) {
       corpo.militares.forEach((d, i) => {
         try {
           if (store.militarPorMatricula(d.matricula)) throw new Error(`número ${d.matricula} já cadastrado`);
-          servico.salvarMilitar({ matricula: d.matricula, nome: d.nome || d.nomeGuerra, nomeGuerra: d.nomeGuerra, posto: d.posto, cpf4: String(d.cpf4 || ''), papel: 'militar' }, eu);
+          servico.salvarMilitar({ matricula: d.matricula, nome: d.nome || d.nomeGuerra, nomeGuerra: d.nomeGuerra, posto: d.posto, cpf4: String(d.cpf4 || '') }, eu);
           resultado.criados++;
         } catch (e) {
           resultado.erros.push(`${d.posto || ''} ${d.nomeGuerra || ''} (linha ${i + 1}): ${e.message}`.trim());
@@ -217,7 +226,7 @@ function criarApp({ store, servico, voz }) {
         if (!linha.trim() || !/\d/.test(c[0] || '')) return; // cabeçalho ou linha vazia
         try {
           const existente = store.militarPorMatricula(c[0]);
-          const papel = /admin/i.test(c[5] || '') ? 'admin' : /cbu|oficial|sub/i.test(c[5] || '') ? 'cbu' : existente ? undefined : 'militar';
+          const papel = /admin/i.test(c[5] || '') ? 'admin' : /cbu|oficial|sub/i.test(c[5] || '') ? 'cbu' : /cobom/i.test(c[5] || '') ? 'cobom' : /sentinela/i.test(c[5] || '') ? 'sentinela' : undefined;
           servico.salvarMilitar({ id: existente?.id, matricula: c[0], nome: c[1], nomeGuerra: c[2], posto: c[3], cpf4: (c[4] || '').replace(/\D/g, '').slice(0, 4) || undefined, papel }, eu);
           resultado[existente ? 'atualizados' : 'criados']++;
         } catch (e) {
@@ -227,11 +236,22 @@ function criarApp({ store, servico, voz }) {
     return resultado;
   });
 
-  rota('POST', '/api/viaturas', 'cbu', ({ eu, corpo }) => servico.salvarViatura(corpo, eu));
-  rota('DELETE', '/api/viaturas/:id', 'cbu', ({ params }) => (servico.removerViatura(params.id), { ok: true }));
+  rota('POST', '/api/viaturas', 'cbu', ({ eu, corpo }) => {
+    if (permissoes(eu).editaTudo) return servico.salvarViatura(corpo, eu);
+    // CBU: só a guarnição das viaturas da própria unidade
+    const v = corpo.id ? store.viatura(corpo.id) : null;
+    if (!v || !podeEditarGuarnicao(eu, v)) throw erro(403, v ? 'Esta viatura não é da sua unidade' : 'Só o administrador geral cadastra viaturas');
+    if (Array.isArray(corpo.membros)) servico.definirMembros(v, corpo.membros, eu);
+    return v;
+  });
+  rota('DELETE', '/api/viaturas/:id', 'admin', ({ params }) => (servico.removerViatura(params.id), { ok: true }));
+  rota('POST', '/api/unidades', 'admin', ({ corpo }) => servico.salvarUnidade(corpo));
+  rota('POST', '/api/unidades/:id/mover', 'admin', ({ params, corpo }) => servico.moverUnidade(params.id, Number(corpo.direcao)));
+  rota('DELETE', '/api/unidades/:id', 'admin', ({ params }) => (servico.removerUnidade(params.id), { ok: true }));
   rota('POST', '/api/viaturas/:id/membros', 'cbu', ({ eu, params, corpo }) => {
     const v = store.viatura(params.id);
     if (!v) throw erro(404, 'Viatura não encontrada');
+    if (!podeEditarGuarnicao(eu, v)) throw erro(403, 'Esta viatura não é da sua unidade');
     return servico.definirMembros(v, corpo.membros || [], eu, true, corpo.exclusivo === true);
   });
 
@@ -240,7 +260,9 @@ function criarApp({ store, servico, voz }) {
     'POST',
     '/api/planejamento/ler',
     'cbu',
-    async ({ corpo }) => {
+    async ({ eu, corpo }) => {
+      const p = permissoes(eu);
+      if (!p.editaTudo && !p.editaGuarnicaoUnidade) throw erro(403, 'Sem permissão para importar o planejamento');
       const pdf = corpo.pdfBase64 ? Buffer.from(String(corpo.pdfBase64).replace(/^data:[^,]*,/, ''), 'base64') : null;
       if (!pdf && !String(corpo.texto || '').trim()) throw erro(400, 'Envie o PDF do planejamento ou cole o texto');
       if (pdf && pdf.subarray(0, 5).toString() !== '%PDF-') throw erro(400, 'O arquivo enviado não é um PDF');
@@ -248,10 +270,15 @@ function criarApp({ store, servico, voz }) {
     },
     25e6,
   );
-  rota('POST', '/api/planejamento/aplicar', 'cbu', ({ eu, corpo }) => ({ viaturas: servico.aplicarPlanejamento(corpo, eu) }));
-  rota('POST', '/api/planejamento/cancelar-trocas', 'cbu', () => (servico.cancelarTrocas(), { ok: true }));
+  rota('POST', '/api/planejamento/aplicar', 'cbu', ({ eu, corpo }) => ({ viaturas: servico.aplicarPlanejamento(corpo, eu), ignoradas: servico.ultimasIgnoradas || [] }));
+  rota('POST', '/api/planejamento/cancelar-trocas', 'cbu', ({ eu }) => {
+    const p = permissoes(eu);
+    if (!p.editaTudo && !p.editaGuarnicaoUnidade) throw erro(403, 'Sem permissão');
+    servico.cancelarTrocas();
+    return { ok: true };
+  });
 
-  rota('GET', '/api/acessos', 'cbu', ({ url }) => {
+  rota('GET', '/api/acessos', 'admin', ({ url }) => {
     const limite = Math.min(Number(url.searchParams.get('limite')) || 300, 2000);
     return (store.db.acessos || []).slice(-limite).reverse();
   });

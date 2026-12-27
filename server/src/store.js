@@ -12,7 +12,8 @@ const VAZIO = () => ({
   config: {},
   militares: [],
   sessoes: {},
-  viaturas: [], // { id, prefixo, descricao, membros: [militarId] }
+  viaturas: [], // { id, prefixo, descricao, unidadeId, membros: [militarId] }
+  unidades: null, // { id, nome, ordem }: unidades e frações (Sede, pelotões); null = criar as padrão
   ocorrencias: [],
   acionamentos: [],
   acessos: [], // registro de logins (sucesso e falha)
@@ -29,6 +30,7 @@ class Store {
       this.migrar();
     } else {
       fs.mkdirSync(path.dirname(arquivo), { recursive: true });
+      this.migrar();
       this.salvarAgora();
     }
     this.timer = setInterval(() => this.sujo && this.salvarAgora(), 2000);
@@ -42,6 +44,14 @@ class Store {
       db.viaturas = db.guarnicoes.map((g) => ({ id: g.id, prefixo: String(g.viatura || g.nome || 'VTR').toUpperCase(), descricao: g.viatura ? g.nome : '', membros: g.membros || [] }));
     }
     for (const k of ['guarnicoes', 'quarteis', 'posicoes', 'dicas', 'trilhas']) delete db[k];
+    // acessos por unidade: cabos e soldados viram sentinelas (uma vez só)
+    if ((db.versaoAcessos || 1) < 2) {
+      for (const m of db.militares) if ((!m.papel || m.papel === 'militar') && /^\s*(cb|cabo|sd|soldado)\b/i.test(String(m.posto || ''))) m.papel = 'sentinela';
+      db.versaoAcessos = 2;
+    }
+    if (!Array.isArray(db.unidades)) {
+      db.unidades = ['5º BBM Sede', 'Pelotão Industrial', 'Pelotão Oeste', 'Pelotão São Jorge'].map((nome, ordem) => ({ id: crypto.randomUUID(), nome, ordem }));
+    }
     for (const m of db.militares) {
       if (m.papel === 'despachante') m.papel = 'cbu';
       delete m.emServico;

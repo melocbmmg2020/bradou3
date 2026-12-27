@@ -320,3 +320,25 @@ Para cada iPhone:
 4. Na central, em **MILITARES**, ele aparece com ✈️. Use **✈️ Testar Telegram** com o iPhone bloqueado.
 
 No acionamento chega a mensagem com a natureza, o complemento e o botão **✅ A POSTOS**, reenviada até ele tocar. Na central aparece **✅ … · ✈️ Telegram**.
+
+---
+
+## Unidades, frações e níveis de acesso
+
+**Acessos** (MILITARES → ficha → Acesso; só o administrador geral muda):
+
+| Acesso | Pode |
+|---|---|
+| Militar | só recebe o acionamento |
+| Sentinela (todos os cabos e soldados) | aciona as viaturas da **própria unidade** |
+| CBU / Sub-CBU | aciona e monta as guarnições da **própria unidade** (inclusive importar o planejamento para elas) |
+| COBOM | aciona **qualquer** unidade e viatura |
+| Administrador geral (oficiais) | tudo: aciona qualquer unidade, cadastra, promove, rebaixa e **transfere** militares e viaturas |
+
+**Primeira configuração (administrador geral):**
+1. VIATURAS → **🏢 Unidades e frações**: confira Sede, Pelotão Industrial, Pelotão Oeste e Pelotão São Jorge (renomear, adicionar, ordenar).
+2. Em cada viatura → **Editar guarnição** → **Unidade / fração**.
+3. MILITARES → **Definir lotação pelas guarnições** (dá a lotação a quem está numa viatura), e para os outros: filtre, marque as caixinhas e **Transferir selecionados**.
+4. Sentinela ou CBU **sem lotação** não aciona nada até receber a unidade.
+
+**Acionar:** na aba ACIONAR as viaturas aparecem por unidade. Toque no nome para abrir e escolher viaturas, ou em **🚨 Acionar toda a unidade**.

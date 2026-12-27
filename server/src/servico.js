@@ -20,9 +20,43 @@ const CONFIG_PADRAO = Object.freeze({
   semConexaoSeg: 90, // iPhone sem push (xtool/Sideloadly) calado há mais que isso
 });
 
-const PAPEIS = ['militar', 'cbu', 'admin'];
-const NIVEL = { militar: 1, cbu: 2, despachante: 2, admin: 3 };
-const ROTULO_PAPEL = { militar: 'Militar', cbu: 'CBU / Sub-CBU / Oficial', despachante: 'CBU / Sub-CBU / Oficial', admin: 'Administrador' };
+/*
+ * Acessos (do menor para o maior):
+ *  militar    só recebe o acionamento
+ *  sentinela  aciona as viaturas da PRÓPRIA unidade (lotação)
+ *  cbu        aciona e monta as guarnições das viaturas da própria unidade
+ *  cobom      aciona QUALQUER unidade e viatura (não altera cadastros)
+ *  admin      administrador geral: tudo, inclusive promover/rebaixar e
+ *             transferir militares e viaturas entre unidades
+ */
+const PAPEIS = ['militar', 'sentinela', 'cbu', 'cobom', 'admin'];
+const NIVEL = { militar: 1, sentinela: 2, cbu: 2, cobom: 2, despachante: 2, admin: 3 };
+const ROTULO_PAPEL = { militar: 'Militar', sentinela: 'Sentinela', cbu: 'CBU / Sub-CBU', despachante: 'CBU / Sub-CBU', cobom: 'COBOM', admin: 'Administrador geral' };
+
+/** O que este usuário pode fazer (usado pelo servidor e enviado à central para esconder botões). */
+function permissoes(eu) {
+  const papel = normalizarPapel(eu?.papel);
+  const unidadeId = eu?.unidadeId || null;
+  return {
+    papel,
+    unidadeId,
+    acionaTudo: papel === 'admin' || papel === 'cobom',
+    acionaUnidade: (papel === 'sentinela' || papel === 'cbu') && !!unidadeId,
+    editaGuarnicaoUnidade: papel === 'cbu' && !!unidadeId,
+    editaTudo: papel === 'admin',
+    semLotacao: (papel === 'sentinela' || papel === 'cbu') && !unidadeId,
+  };
+}
+
+function podeAcionarViatura(eu, v) {
+  const p = permissoes(eu);
+  return p.acionaTudo || (p.acionaUnidade && v.unidadeId === p.unidadeId);
+}
+
+function podeEditarGuarnicao(eu, v) {
+  const p = permissoes(eu);
+  return p.editaTudo || (p.editaGuarnicaoUnidade && v.unidadeId === p.unidadeId);
+}
 
 /** Próximo instante (hora cheia) em que o relógio local marca `hora`, depois de `desde`. */
 function proximaHora(hora, desde) {
@@ -121,6 +155,11 @@ class Servico extends EventEmitter {
     if (!ids.length) throw erro(400, 'Selecione ao menos uma viatura');
     const viaturas = ids.map((id) => s.viatura(id)).filter(Boolean);
     if (viaturas.length !== ids.length) throw erro(400, 'Viatura não encontrada');
+    const proibidas = autor ? viaturas.filter((v) => !podeAcionarViatura(autor, v)) : [];
+    if (proibidas.length) {
+      const p = permissoes(autor);
+      throw erro(403, p.semLotacao ? 'Sua lotação (unidade) ainda não foi definida. Peça ao administrador.' : `Você só aciona viaturas da sua unidade. Sem permissão: ${proibidas.map((v) => v.prefixo).join(', ')}`);
+    }
     const vazias = viaturas.filter((v) => !(v.membros || []).length);
     if (vazias.length) throw erro(400, `Viatura sem militares: ${vazias.map((v) => v.prefixo).join(', ')}`);
 
@@ -289,12 +328,47 @@ class Servico extends EventEmitter {
 
   // ---------------------------------------------------------------- cadastro
 
+  /** Lotação (unidade) de vários militares de uma vez — só o administrador geral. */
+  transferirMilitares(ids, unidadeId, autor) {
+    if (normalizarPapel(autor.papel) !== 'admin') throw erro(403, 'Só o administrador geral transfere militares');
+    if (unidadeId && !this.unidade(unidadeId)) throw erro(400, 'Unidade não encontrada');
+    let n = 0;
+    for (const id of ids || []) {
+      const m = this.store.militar(id);
+      if (!m) continue;
+      m.unidadeId = unidadeId || null;
+      n++;
+    }
+    this.store.marcar();
+    this.emit('mudou', { tipo: 'cadastro' });
+    return n;
+  }
+
+  /** Define a lotação de quem ainda não tem, pela unidade da viatura em que está hoje. */
+  lotacaoPelasGuarnicoes(autor) {
+    if (normalizarPapel(autor.papel) !== 'admin') throw erro(403, 'Só o administrador geral transfere militares');
+    let n = 0;
+    for (const v of this.store.db.viaturas) {
+      if (!v.unidadeId || !this.unidade(v.unidadeId)) continue;
+      for (const id of v.membros || []) {
+        const m = this.store.militar(id);
+        if (m && !m.unidadeId) {
+          m.unidadeId = v.unidadeId;
+          n++;
+        }
+      }
+    }
+    this.store.marcar();
+    this.emit('mudou', { tipo: 'cadastro' });
+    return n;
+  }
+
   salvarMilitar(dados, autor) {
     const s = this.store;
     const nivelAutor = NIVEL[autor.papel] || 1;
     const existente = dados.id ? s.militar(dados.id) : null;
     if (dados.id && !existente) throw erro(404, 'Militar não encontrado');
-    const atual = existente ? normalizarPapel(existente.papel) : 'militar';
+    const atual = existente ? normalizarPapel(existente.papel) : papelPadrao(dados.posto);
     let papel = PAPEIS.includes(dados.papel) ? dados.papel : atual;
     // promover / rebaixar (mudar o acesso) é só com o administrador
     if (papel !== atual && nivelAutor < 3) {
@@ -319,6 +393,11 @@ class Servico extends EventEmitter {
     const m = existente || { id: s.id(), criadoEm: this.agora(), ativo: true };
     Object.assign(m, { matricula, nome, nomeGuerra, posto: String(dados.posto ?? existente?.posto ?? '').trim(), papel });
     if (dados.ativo != null) m.ativo = !!dados.ativo;
+    if (dados.unidadeId !== undefined) {
+      if (dados.unidadeId && !this.unidade(dados.unidadeId)) throw erro(400, 'Unidade não encontrada');
+      if ((dados.unidadeId || null) !== (existente?.unidadeId || null) && nivelAutor < 3) throw erro(403, 'Só o administrador geral transfere militares de unidade');
+      m.unidadeId = dados.unidadeId || null;
+    }
     // A senha é o início do CPF: guarda-se só o hash, nunca os dígitos.
     if (cpf4.length === 4) {
       m.senhaHash = hashSenha(cpf4);
@@ -352,6 +431,10 @@ class Servico extends EventEmitter {
     const v = existente || { id: s.id(), membros: [], descricao: '', criadoEm: this.agora() };
     v.prefixo = prefixo;
     if (dados.descricao != null) v.descricao = String(dados.descricao).trim().slice(0, 80);
+    if (dados.unidadeId !== undefined) {
+      if (dados.unidadeId && !this.unidade(dados.unidadeId)) throw erro(400, 'Unidade não encontrada');
+      v.unidadeId = dados.unidadeId || null;
+    }
     if (!existente) s.db.viaturas.push(v);
     if (Array.isArray(dados.membros)) this.definirMembros(v, dados.membros, autor, false);
     s.marcar();
@@ -379,6 +462,54 @@ class Servico extends EventEmitter {
     return viatura;
   }
 
+  // ------------------------------------------------------- unidades e frações
+  unidades() {
+    return (this.store.db.unidades || []).slice().sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
+  }
+
+  unidade(id) {
+    return (this.store.db.unidades || []).find((u) => u.id === id) || null;
+  }
+
+  salvarUnidade(dados) {
+    const s = this.store;
+    if (!Array.isArray(s.db.unidades)) s.db.unidades = [];
+    const nome = String(dados.nome || '').trim().slice(0, 60);
+    if (!nome) throw erro(400, 'Informe o nome da unidade ou fração (ex.: Pelotão Oeste)');
+    const existente = dados.id ? this.unidade(dados.id) : null;
+    if (dados.id && !existente) throw erro(404, 'Unidade não encontrada');
+    if (s.db.unidades.some((u) => u.nome.toLowerCase() === nome.toLowerCase() && u.id !== existente?.id)) throw erro(400, `${nome} já existe`);
+    const u = existente || { id: s.id(), ordem: Math.max(-1, ...s.db.unidades.map((x) => x.ordem ?? 0)) + 1 };
+    u.nome = nome;
+    if (!existente) s.db.unidades.push(u);
+    s.marcar();
+    this.emit('mudou', { tipo: 'cadastro' });
+    return u;
+  }
+
+  /** Move a unidade uma posição para cima (-1) ou para baixo (+1) na lista. */
+  moverUnidade(id, direcao) {
+    const lista = this.unidades();
+    const i = lista.findIndex((u) => u.id === id);
+    const j = i + (direcao < 0 ? -1 : 1);
+    if (i < 0) throw erro(404, 'Unidade não encontrada');
+    if (j < 0 || j >= lista.length) return lista;
+    [lista[i], lista[j]] = [lista[j], lista[i]];
+    lista.forEach((u, k) => (u.ordem = k));
+    this.store.marcar();
+    this.emit('mudou', { tipo: 'cadastro' });
+    return lista;
+  }
+
+  removerUnidade(id) {
+    const s = this.store;
+    if (!this.unidade(id)) throw erro(404, 'Unidade não encontrada');
+    s.db.unidades = s.db.unidades.filter((u) => u.id !== id);
+    for (const v of s.db.viaturas) if (v.unidadeId === id) v.unidadeId = null; // as viaturas ficam "sem unidade"
+    s.marcar();
+    this.emit('mudou', { tipo: 'cadastro' });
+  }
+
   removerViatura(id) {
     this.store.remover('viaturas', id);
     this.emit('mudou', { tipo: 'cadastro' });
@@ -392,7 +523,19 @@ class Servico extends EventEmitter {
    */
   aplicarPlanejamento({ atribuicoes, limparOutras, rotulo, proximos }, autor) {
     if (!Array.isArray(atribuicoes) || !atribuicoes.length) throw erro(400, 'Nada para aplicar');
-    const n = this.atribuir(atribuicoes, limparOutras, autor);
+    // CBU: só as viaturas da própria unidade (as outras são ignoradas)
+    const p = permissoes(autor);
+    if (!p.editaTudo && !p.editaGuarnicaoUnidade) throw erro(403, 'Sem permissão para montar guarnições');
+    const escopo = p.editaTudo ? null : p.unidadeId;
+    const dentro = (lista) => (lista || []).filter((a) => {
+      const v = this.store.viatura(a.viaturaId);
+      return v && (!escopo || v.unidadeId === escopo);
+    });
+    const ignoradas = atribuicoes.filter((a) => !dentro([a]).length).map((a) => this.store.viatura(a.viaturaId)?.prefixo).filter(Boolean);
+    atribuicoes = dentro(atribuicoes);
+    if (!atribuicoes.length) throw erro(403, 'Nenhuma viatura deste planejamento é da sua unidade.');
+    this.ultimasIgnoradas = ignoradas;
+    const n = this.atribuir(atribuicoes, limparOutras, autor, escopo);
     const db = this.store.db;
     db.ultimoPlanejamento = { em: this.agora(), por: nomeDe(autor), viaturas: n, rotulo: rotulo ? String(rotulo).slice(0, 90) : null };
     db.trocasPlanejamento = [];
@@ -402,15 +545,15 @@ class Servico extends EventEmitter {
       if (!Number.isInteger(hora) || hora < 0 || hora > 23 || !Array.isArray(p.atribuicoes)) continue;
       const em = proximaHora(hora, depois);
       depois = em;
-      db.trocasPlanejamento.push({ em, rotulo: String(p.rotulo || `a partir das ${hora}h`).slice(0, 90), atribuicoes: p.atribuicoes, limparOutras: !!limparOutras, por: nomeDe(autor) });
+      db.trocasPlanejamento.push({ em, rotulo: String(p.rotulo || `a partir das ${hora}h`).slice(0, 90), atribuicoes: dentro(p.atribuicoes), limparOutras: !!limparOutras, escopo, por: nomeDe(autor) });
     }
     this.store.marcar();
     this.emit('mudou', { tipo: 'cadastro' });
     return n;
   }
 
-  atribuir(atribuicoes, limparOutras, autor) {
-    if (limparOutras) for (const v of this.store.db.viaturas) v.membros = [];
+  atribuir(atribuicoes, limparOutras, autor, escopo = null) {
+    if (limparOutras) for (const v of this.store.db.viaturas) if (!escopo || v.unidadeId === escopo) v.membros = [];
     let n = 0;
     for (const a of atribuicoes) {
       const v = this.store.viatura(a.viaturaId);
@@ -428,7 +571,7 @@ class Servico extends EventEmitter {
     let mudou = false;
     while (lista.length && lista[0].em <= this.agora()) {
       const t = lista.shift();
-      const n = this.atribuir(t.atribuicoes, t.limparOutras, null);
+      const n = this.atribuir(t.atribuicoes, t.limparOutras, null, t.escopo || null);
       db.ultimoPlanejamento = { em: this.agora(), por: `${t.por} (troca automática)`, viaturas: n, rotulo: t.rotulo };
       mudou = true;
     }
@@ -559,14 +702,15 @@ class Servico extends EventEmitter {
     const nivel = NIVEL[eu?.papel] || 1;
     return {
       agora: this.agora(),
-      eu: eu ? { id: eu.id, papel: normalizarPapel(eu.papel), nome: nomeDe(eu) } : null,
+      eu: eu ? { id: eu.id, papel: normalizarPapel(eu.papel), nome: nomeDe(eu), unidadeId: eu.unidadeId || null, permissoes: permissoes(eu) } : null,
       config: this.config(),
+      unidades: this.unidades(),
       ultimoPlanejamento: s.db.ultimoPlanejamento || null,
       trocasPlanejamento: (s.db.trocasPlanejamento || []).map((t) => ({ em: t.em, rotulo: t.rotulo, viaturas: t.atribuicoes.length })),
       viaturas: s.db.viaturas
         .slice()
         .sort((a, b) => a.prefixo.localeCompare(b.prefixo, 'pt-BR', { numeric: true }))
-        .map((v) => ({ id: v.id, prefixo: v.prefixo, descricao: v.descricao || '', membros: v.membros || [], atualizadoEm: v.atualizadoEm || null, atualizadoPor: v.atualizadoPor || null })),
+        .map((v) => ({ id: v.id, prefixo: v.prefixo, descricao: v.descricao || '', unidadeId: v.unidadeId || null, podeAcionar: podeAcionarViatura(eu, v), podeEditar: podeEditarGuarnicao(eu, v), membros: v.membros || [], atualizadoEm: v.atualizadoEm || null, atualizadoPor: v.atualizadoPor || null })),
       militares: s.db.militares
         .slice()
         .sort((a, b) => (a.nomeGuerra || a.nome || '').localeCompare(b.nomeGuerra || b.nome || '', 'pt-BR'))
@@ -586,6 +730,11 @@ class Servico extends EventEmitter {
     if (lista.length > 5000) lista.splice(0, lista.length - 5000);
     this.store.marcar();
   }
+}
+
+/** Cabos e soldados entram como sentinela; os demais, como militar. */
+function papelPadrao(posto) {
+  return /^\s*(cb|cabo|sd|soldado)\b/i.test(String(posto || '')) ? 'sentinela' : 'militar';
 }
 
 function normalizarPapel(p) {
@@ -617,4 +766,4 @@ function erro(status, msg) {
   return e;
 }
 
-module.exports = { Servico, publico, erro, nomeDe, normalizarPapel, STATUS, ROTULOS, NIVEL, PAPEIS, ROTULO_PAPEL, CONFIG_PADRAO };
+module.exports = { Servico, publico, erro, nomeDe, normalizarPapel, permissoes, podeAcionarViatura, podeEditarGuarnicao, papelPadrao, STATUS, ROTULOS, NIVEL, PAPEIS, ROTULO_PAPEL, CONFIG_PADRAO };

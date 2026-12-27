@@ -32,14 +32,15 @@ function montar() {
 async function preparar(c) {
   const adm = await c.entrar('admin', 'senha-forte-123');
   const cad = async (dados) => (await c.chamar('POST', '/api/militares', dados, adm)).j.militar;
-  const cbu = await cad({ matricula: '111.111-1', nome: 'Carlos CBU', nomeGuerra: 'CARLOS', posto: '2º Sgt', cpf4: '1111', papel: 'cbu' });
+  const sede = c.store.db.unidades[0].id;
+  const cbu = await cad({ matricula: '111.111-1', nome: 'Carlos CBU', nomeGuerra: 'CARLOS', posto: '2º Sgt', cpf4: '1111', papel: 'cbu', unidadeId: sede });
   const a = await cad({ matricula: '1234567', nome: 'José Silva', nomeGuerra: 'SILVA', posto: 'Cb', cpf4: '0123' });
   const b = await cad({ matricula: '2345678', nome: 'Ana Souza', nomeGuerra: 'SOUZA', posto: 'Sd', cpf4: '0456' });
   const d = await cad({ matricula: '3456789', nome: 'Rui Pereira', nomeGuerra: 'PEREIRA', posto: 'Sd', cpf4: '0789' });
   const tCbu = await c.entrar('111.111-1', '1111');
-  const v1 = (await c.chamar('POST', '/api/viaturas', { prefixo: 'abt-01', descricao: 'Auto Bomba Tanque', membros: [a.id, b.id] }, tCbu)).j;
-  const v2 = (await c.chamar('POST', '/api/viaturas', { prefixo: 'UR-02', membros: [d.id] }, tCbu)).j;
-  return { adm, cbu, a, b, d, tCbu, v1, v2 };
+  const v1 = (await c.chamar('POST', '/api/viaturas', { prefixo: 'abt-01', descricao: 'Auto Bomba Tanque', unidadeId: sede, membros: [a.id, b.id] }, adm)).j;
+  const v2 = (await c.chamar('POST', '/api/viaturas', { prefixo: 'UR-02', unidadeId: sede, membros: [d.id] }, adm)).j;
+  return { adm, cbu, a, b, d, tCbu, v1, v2, sede, cad };
 }
 
 test('login com número de bombeiro + 4 primeiros do CPF; CPF nunca é guardado', async () => {
@@ -48,13 +49,13 @@ test('login com número de bombeiro + 4 primeiros do CPF; CPF nunca é guardado'
   assert.equal(p.v1.prefixo, 'ABT-01');
   const ok = await c.chamar('POST', '/api/login', { matricula: '1234567', senha: '0123' });
   assert.equal(ok.status, 200);
-  assert.equal(ok.j.militar.papel, 'militar');
-  assert.equal(ok.j.militar.podeAcionar, false);
+  assert.equal(ok.j.militar.papel, 'sentinela', 'cabos e soldados entram como sentinela');
   assert.equal(ok.j.militar.senhaHash, undefined);
   const guardado = JSON.stringify(c.store.db.militares.find((m) => m.matricula === '1234567'));
   assert.ok(!guardado.includes('"0123"'), 'os dígitos do CPF não ficam no banco');
   assert.equal((await c.chamar('POST', '/api/login', { matricula: '1234567', senha: '9999' })).status, 401);
-  const acessos = (await c.chamar('GET', '/api/acessos', null, p.tCbu)).j;
+  assert.equal((await c.chamar('GET', '/api/acessos', null, p.tCbu)).status, 403, 'ACESSOS é do administrador geral');
+  const acessos = (await c.chamar('GET', '/api/acessos', null, p.adm)).j;
   assert.ok(acessos.some((x) => x.matricula === '1234567' && x.ok));
   assert.ok(acessos.some((x) => x.matricula === '1234567' && !x.ok && x.motivo === 'senha errada'));
   c.fim();
@@ -67,7 +68,7 @@ test('5 senhas erradas bloqueiam a conta; o CBU redefine e libera', async () => 
   const bloq = await c.chamar('POST', '/api/login', { matricula: '2345678', senha: '0456' });
   assert.equal(bloq.status, 429, 'mesmo a senha certa é recusada durante o bloqueio');
   assert.match(bloq.j.erro, /bloqueado/);
-  await c.chamar('POST', '/api/militares', { id: p.b.id, cpf4: '0456' }, p.tCbu); // redefinir
+  await c.chamar('POST', '/api/militares', { id: p.b.id, cpf4: '0456' }, p.adm); // redefinir
   assert.equal((await c.chamar('POST', '/api/login', { matricula: '2345678', senha: '0456' })).status, 200);
   c.fim();
 });
@@ -75,14 +76,20 @@ test('5 senhas erradas bloqueiam a conta; o CBU redefine e libera', async () => 
 test('permissões: militar não aciona nem cadastra; CBU não cria administrador', async () => {
   const c = montar();
   const p = await preparar(c);
+  await p.cad({ matricula: '7777777', nome: 'Ivo Melo', nomeGuerra: 'IVO', posto: '2º Sgt', cpf4: '0777' });
+  const tM = await c.entrar('7777777', '0777');
+  assert.equal((await c.chamar('POST', '/api/chamados', { natureza: 'Teste', viaturaIds: [p.v1.id] }, tM)).status, 403);
+  assert.equal((await c.chamar('POST', '/api/militares', { matricula: '9', nome: 'X', cpf4: '1234' }, tM)).status, 403);
+  assert.equal((await c.chamar('GET', '/api/central/estado', null, tM)).status, 403);
+  // sentinela sem lotação ainda não aciona
   const tA = await c.entrar('1234567', '0123');
-  assert.equal((await c.chamar('POST', '/api/chamados', { natureza: 'Teste', viaturaIds: [p.v1.id] }, tA)).status, 403);
-  assert.equal((await c.chamar('POST', '/api/militares', { matricula: '9', nome: 'X', cpf4: '1234' }, tA)).status, 403);
-  assert.equal((await c.chamar('GET', '/api/central/estado', null, tA)).status, 403);
-  const r = await c.chamar('POST', '/api/militares', { matricula: '9', nome: 'X Y', cpf4: '1234', papel: 'admin' }, p.tCbu);
-  assert.equal(r.status, 403);
-  assert.equal((await c.chamar('POST', '/api/militares', { matricula: '1234567', nome: 'Dup', cpf4: '1234' }, p.tCbu)).status, 400, 'número repetido');
-  assert.equal((await c.chamar('POST', '/api/militares', { matricula: '8', nome: 'Sem CPF' }, p.tCbu)).status, 400, 'CPF obrigatório');
+  const semLot = await c.chamar('POST', '/api/chamados', { natureza: 'Teste', viaturaIds: [p.v1.id] }, tA);
+  assert.equal(semLot.status, 403);
+  assert.match(semLot.j.erro, /lotação/);
+  // cadastro de militares é do administrador geral
+  assert.equal((await c.chamar('POST', '/api/militares', { matricula: '9', nome: 'X Y', cpf4: '1234' }, p.tCbu)).status, 403);
+  assert.equal((await c.chamar('POST', '/api/militares', { matricula: '1234567', nome: 'Dup', cpf4: '1234' }, p.adm)).status, 400, 'número repetido');
+  assert.equal((await c.chamar('POST', '/api/militares', { matricula: '8', nome: 'Sem CPF' }, p.adm)).status, 400, 'CPF obrigatório');
   c.fim();
 });
 
@@ -200,10 +207,11 @@ test('importar militares em lote (planilha copiada)', async () => {
   const c = montar();
   const p = await preparar(c);
   const texto = 'numero;nome;guerra;posto;cpf4;papel\n4444444;Lia Lima;LIMA;Sd;0444\n5555555;João Andrade;ANDRADE;1º Ten;0555;oficial\n6666666;Sem Senha;SEM;Sd;';
-  const r = (await c.chamar('POST', '/api/militares/importar', { texto }, p.tCbu)).j;
+  assert.equal((await c.chamar('POST', '/api/militares/importar', { texto }, p.tCbu)).status, 403, 'só o administrador geral importa');
+  const r = (await c.chamar('POST', '/api/militares/importar', { texto }, p.adm)).j;
   assert.equal(r.criados, 2);
   assert.equal(r.erros.length, 1);
-  assert.equal(c.store.militarPorMatricula('5555555').papel, 'militar', 'CBU não promove: só o administrador');
+  assert.equal(c.store.militarPorMatricula('4444444').papel, 'sentinela', 'soldado entra como sentinela');
   assert.equal((await c.chamar('POST', '/api/login', { matricula: '4444444', senha: '0444' })).status, 200);
   // o administrador importa promovendo (oficial = administrador; sub-CBU = cbu)
   const r2 = (await c.chamar('POST', '/api/militares/importar', { texto: '5555555;João Andrade;ANDRADE;1º Ten;;admin\n4444444;Lia Lima;LIMA;Sd;;cbu' }, p.adm)).j;

@@ -70,7 +70,7 @@
           <h2>2. Viaturas <small>(toque para marcar uma ou várias)</small>
             <button type="button" class="btn link" id="marcar-todas">marcar todas</button>
           </h2>
-          <div class="grade-vtr" id="escolha-vtr"></div>
+          <div id="escolha-vtr"></div>
 
           <button class="btn vermelho enorme" id="btn-acionar" type="submit" disabled>🚨 ACIONAR</button>
           <p class="erro" id="erro-acionar"></p>
@@ -86,6 +86,7 @@
       <section data-pagina="viaturas" class="pagina" hidden>
         <div class="barra">
           <button class="btn laranja" id="nova-vtr" type="button">+ Nova viatura</button>
+          <button class="btn cinza" id="abrir-unidades" type="button">🏢 Unidades e frações</button>
           <button class="btn azul" id="abrir-importar" type="button">📄 Importar planejamento (PDF)</button>
         </div>
         <p class="dica" id="ultimo-planejamento"></p>
@@ -98,6 +99,13 @@
           <button class="btn laranja" id="novo-mil" type="button">+ Novo militar</button>
           <button class="btn cinza" id="abrir-lote" type="button">Cadastrar vários (planilha)</button>
           <input id="busca-mil" type="search" placeholder="Buscar por nome ou número" />
+          <select id="filtro-unidade" title="Filtrar por unidade"></select>
+        </div>
+        <div class="barra barra-transferir" id="barra-transferir" hidden>
+          <span id="n-selecionados">Marque os militares na lista</span>
+          <select id="destino-transferir"></select>
+          <button class="btn azul pequeno" type="button" id="btn-transferir">Transferir selecionados</button>
+          <button class="btn link" type="button" id="btn-lotacao-guarnicoes">Definir lotação pelas guarnições</button>
         </div>
         <div id="lista-militares"></div>
       </section>
@@ -167,6 +175,7 @@
       <div class="grade-2">
         <label>Prefixo<input name="prefixo" required placeholder="ABT-01" autocomplete="off" /></label>
         <label>Descrição<input name="descricao" placeholder="Auto Bomba Tanque" autocomplete="off" /></label>
+        <label>Unidade / fração<select name="unidadeId" id="sel-unidade"></select></label>
       </div>
       <h3>Guarnição <small id="n-membros"></small></h3>
       <input type="search" id="busca-membros" placeholder="Buscar militar" />
@@ -177,6 +186,20 @@
         <button class="btn cinza" value="cancelar" formnovalidate>Cancelar</button>
         <button class="btn laranja" type="submit" id="salvar-viatura">Salvar</button>
       </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-unidades" class="janela">
+    <form method="dialog">
+      <h2>Unidades e frações</h2>
+      <p class="dica">Cada viatura pertence a uma unidade. Na aba ACIONAR, as viaturas aparecem separadas por unidade, com o botão “Acionar toda a unidade”.</p>
+      <div id="lista-unidades"></div>
+      <div class="linha-nova-unidade">
+        <input id="nova-unidade" placeholder="Nova unidade ou fração (ex.: Pelotão Norte)" maxlength="60" autocomplete="off" />
+        <button class="btn laranja" type="button" id="add-unidade">+ Adicionar</button>
+      </div>
+      <p class="erro" id="erro-unidades"></p>
+      <div class="botoes"><button class="btn cinza" value="fechar">Fechar</button></div>
     </form>
   </dialog>
 
@@ -193,11 +216,14 @@
         <label>Acesso
           <select name="papel">
             <option value="militar">Militar (só recebe o chamado)</option>
-            <option value="cbu">CBU / Sub-CBU / Oficial (aciona e cadastra)</option>
-            <option value="admin" id="opcao-admin">Administrador</option>
+            <option value="sentinela">Sentinela (aciona a própria unidade)</option>
+            <option value="cbu">CBU / Sub-CBU (aciona e monta guarnições da própria unidade)</option>
+            <option value="cobom">COBOM (aciona qualquer unidade)</option>
+            <option value="admin" id="opcao-admin">Administrador geral (tudo)</option>
           </select>
-          <small class="dica" id="dica-papel" hidden>Só o administrador promove ou rebaixa.</small>
+          <small class="dica" id="dica-papel" hidden>Só o administrador geral promove, rebaixa e transfere.</small>
         </label>
+        <label>Lotação (unidade)<select name="unidadeId" id="sel-lotacao"></select></label>
       </div>
       <p class="dica" id="dica-cpf">Só um código embaralhado (hash) dos 4 números fica guardado, nunca o CPF. Para trocar, digite de novo; em branco mantém.</p>
       <label class="linha"><input type="checkbox" name="ativo" checked /> Ativo (pode entrar e ser acionado)</label>

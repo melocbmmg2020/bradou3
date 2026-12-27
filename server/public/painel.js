@@ -22,6 +22,11 @@ const agoraServidor = () => Date.now() + desvioRelogio;
 let fonte = null; // EventSource
 let alertasConhecidos = new Set();
 const marcadas = new Set(); // viaturas marcadas para acionar
+const unidadesAbertas = new Set(); // unidades abertas na aba ACIONAR
+const selecionadosMil = new Set(); // militares marcados para transferir (administrador geral)
+const ROTULOS_PAPEL = { militar: 'Militar', sentinela: 'Sentinela', cbu: 'CBU / Sub-CBU', cobom: 'COBOM', admin: 'Administrador geral' };
+const perm = () => estado?.eu?.permissoes || {};
+const souAdmin = () => estado?.eu?.papel === 'admin';
 
 // ------------------------------------------------------------------ API
 async function api(metodo, rota, corpo) {
@@ -85,6 +90,12 @@ function sair(chamarServidor = true) {
   $('#tela-login').hidden = false;
 }
 
+/** Recarrega o estado na hora (sem esperar o próximo envio do servidor). */
+async function carregarEstado() {
+  estado = await api('GET', '/api/central/estado');
+  renderizar();
+}
+
 async function abrirCentral() {
   try {
     estado = await api('GET', '/api/central/estado');
@@ -127,6 +138,14 @@ function ligarEventos() {
   });
   $('#natureza').addEventListener('input', atualizarBotaoAcionar);
   $('#escolha-vtr').addEventListener('click', (e) => {
+    const abrir = e.target.closest('[data-abrir]');
+    if (abrir) {
+      const id = abrir.dataset.abrir;
+      unidadesAbertas.has(id) ? unidadesAbertas.delete(id) : unidadesAbertas.add(id);
+      return renderizarEscolhaVtr();
+    }
+    const toda = e.target.closest('[data-toda-unidade]');
+    if (toda) return acionarUnidade(toda.dataset.todaUnidade);
     const c = e.target.closest('.vtr');
     if (!c || c.classList.contains('vazia')) return;
     const id = c.dataset.id;
@@ -134,7 +153,7 @@ function ligarEventos() {
     renderizarEscolhaVtr();
   });
   $('#marcar-todas').addEventListener('click', () => {
-    const comGente = estado.viaturas.filter((v) => v.membros.length);
+    const comGente = estado.viaturas.filter((v) => v.membros.length && v.podeAcionar);
     const todas = comGente.every((v) => marcadas.has(v.id));
     comGente.forEach((v) => (todas ? marcadas.delete(v.id) : marcadas.add(v.id)));
     renderizarEscolhaVtr();
@@ -163,7 +182,7 @@ function ligarEventos() {
   $('#nova-vtr').addEventListener('click', () => abrirViatura(null));
   $('#lista-viaturas').addEventListener('click', (e) => {
     const c = e.target.closest('[data-vtr]');
-    if (c) abrirViatura(c.dataset.vtr);
+    if (c && estado.viaturas.find((v) => v.id === c.dataset.vtr)?.podeEditar) abrirViatura(c.dataset.vtr);
   });
   $('#busca-membros').addEventListener('input', renderizarEscolhaMembros);
   $('#escolha-membros').addEventListener('change', (e) => {
@@ -179,12 +198,38 @@ function ligarEventos() {
   $('#novo-mil').addEventListener('click', () => abrirMilitar(null));
   $('#busca-mil').addEventListener('input', renderizarMilitares);
   $('#lista-militares').addEventListener('click', (e) => {
+    if (e.target.id === 'marcar-mil-todos') {
+      const ids = $$('[data-sel-mil]').map((x) => x.dataset.selMil);
+      ids.forEach((id) => (e.target.checked ? selecionadosMil.add(id) : selecionadosMil.delete(id)));
+      return renderizarMilitares();
+    }
+    const marca = e.target.closest('[data-sel-mil]');
+    if (marca || e.target.closest('.col-marca')) {
+      if (marca) marca.checked ? selecionadosMil.add(marca.dataset.selMil) : selecionadosMil.delete(marca.dataset.selMil);
+      $('#n-selecionados').textContent = selecionadosMil.size ? `${selecionadosMil.size} selecionado(s)` : 'Marque os militares na lista';
+      return;
+    }
     const c = e.target.closest('[data-mil]');
     if (c) abrirMilitar(c.dataset.mil);
   });
+  $('#filtro-unidade').addEventListener('change', renderizarMilitares);
+  $('#btn-transferir').addEventListener('click', transferirSelecionados);
+  $('#btn-lotacao-guarnicoes').addEventListener('click', lotacaoPelasGuarnicoes);
   $('#form-militar').addEventListener('submit', salvarMilitar);
   $('#excluir-militar').addEventListener('click', excluirMilitar);
   $('#testar-push').addEventListener('click', testarPush);
+  $('#abrir-unidades').addEventListener('click', () => {
+    renderizarUnidades();
+    $('#dlg-unidades').showModal();
+  });
+  $('#lista-unidades').addEventListener('click', acaoUnidade);
+  $('#add-unidade').addEventListener('click', adicionarUnidade);
+  $('#nova-unidade').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      adicionarUnidade();
+    }
+  });
   $('#testar-telegram').addEventListener('click', testarTelegram);
   $('#desligar-telegram').addEventListener('click', desligarTelegram);
   $('#form-telegram').addEventListener('submit', salvarTelegram);
@@ -229,9 +274,17 @@ function renderizar() {
   if (!estado) return;
   desvioRelogio = estado.agora - Date.now();
   const eu = estado.eu || {};
-  $('#quem').textContent = `${eu.nome || ''} · ${eu.papel === 'admin' ? 'Administrador' : 'CBU / Sub-CBU / Oficial'}`;
+  const unidadeEu = (estado.unidades || []).find((u) => u.id === eu.unidadeId);
+  $('#quem').textContent = `${eu.nome || ''} · ${ROTULOS_PAPEL[eu.papel] || eu.papel}${unidadeEu && !perm().acionaTudo ? ` · ${unidadeEu.nome}` : ''}`;
   $('#opcao-admin').hidden = eu.papel !== 'admin';
   $('#ajustes').hidden = eu.papel !== 'admin';
+  // o que cada acesso vê
+  const p = perm();
+  $('#abas button[data-aba=acessos]').hidden = !p.editaTudo;
+  $('#nova-vtr').hidden = $('#abrir-unidades').hidden = !p.editaTudo;
+  $('#abrir-importar').hidden = !(p.editaTudo || p.editaGuarnicaoUnidade);
+  $('#novo-mil').hidden = $('#abrir-lote').hidden = !p.editaTudo;
+  $('#barra-transferir').hidden = !p.editaTudo;
   renderizarEscolhaVtr();
   renderizarAndamento();
   renderizarViaturas();
@@ -250,18 +303,57 @@ function resumoGu(v) {
   return v.membros.map((id) => h(nomeMil(militarPorId(id)))).join(', ');
 }
 
+/** Viaturas agrupadas por unidade/fração, na ordem cadastrada; as sem unidade no fim. */
+function gruposPorUnidade(incluirVazias = false, soAcionaveis = false) {
+  const unidades = estado.unidades || [];
+  const ids = new Set(unidades.map((u) => u.id));
+  const base = soAcionaveis ? estado.viaturas.filter((v) => v.podeAcionar) : estado.viaturas;
+  const grupos = unidades.map((u) => ({ id: u.id, nome: u.nome, vts: base.filter((v) => v.unidadeId === u.id) }));
+  const sem = base.filter((v) => !v.unidadeId || !ids.has(v.unidadeId));
+  if (sem.length) grupos.push({ id: '', nome: 'Sem unidade', vts: sem });
+  return incluirVazias ? grupos : grupos.filter((g) => g.vts.length);
+}
+
+const nomeUnidade = (v) => (estado.unidades || []).find((u) => u.id === v.unidadeId)?.nome || 'Sem unidade';
+
+function cartaoVtr(v, emChamado) {
+  return `<div class="vtr ${marcadas.has(v.id) ? 'marcada' : ''} ${v.membros.length ? '' : 'vazia'} ${emChamado.has(v.id) ? 'em-chamado' : ''}" data-id="${v.id}" role="checkbox" aria-checked="${marcadas.has(v.id)}" tabindex="0">
+        <div class="prefixo">${h(v.prefixo)}</div><div class="desc">${h(v.descricao)}</div>
+        <div class="gu">${v.membros.length} · ${resumoGu(v)}</div></div>`;
+}
+
 function renderizarEscolhaVtr() {
   const emChamado = new Set(estado.ativos.map((a) => a.viaturaId));
-  for (const id of [...marcadas]) if (!estado.viaturas.some((v) => v.id === id && v.membros.length)) marcadas.delete(id);
-  $('#escolha-vtr').innerHTML = estado.viaturas.length
-    ? estado.viaturas
-        .map(
-          (v) => `<div class="vtr ${marcadas.has(v.id) ? 'marcada' : ''} ${v.membros.length ? '' : 'vazia'} ${emChamado.has(v.id) ? 'em-chamado' : ''}" data-id="${v.id}" role="checkbox" aria-checked="${marcadas.has(v.id)}" tabindex="0">
-        <div class="prefixo">${h(v.prefixo)}</div><div class="desc">${h(v.descricao)}</div>
-        <div class="gu">${v.membros.length} · ${resumoGu(v)}</div></div>`,
-        )
-        .join('')
-    : '<p class="vazio">Nenhuma viatura cadastrada. Cadastre na aba VIATURAS.</p>';
+  for (const id of [...marcadas]) if (!estado.viaturas.some((v) => v.id === id && v.membros.length && v.podeAcionar)) marcadas.delete(id);
+  const grupos = gruposPorUnidade(false, true);
+  if (perm().semLotacao) {
+    $('#escolha-vtr').innerHTML = '<p class="vazio">Sua lotação (unidade) ainda não foi definida. Peça ao administrador geral para definir em MILITARES.</p>';
+  } else if (!grupos.length) {
+    $('#escolha-vtr').innerHTML = `<p class="vazio">${estado.viaturas.length ? 'Nenhuma viatura da sua unidade cadastrada.' : 'Nenhuma viatura cadastrada. Cadastre na aba VIATURAS.'}</p>`;
+  } else if (grupos.length === 1 && grupos[0].id === '') {
+    // nenhuma viatura ligada a unidade: grade simples, como antes
+    $('#escolha-vtr').innerHTML = `<div class="grade-vtr">${grupos[0].vts.map((v) => cartaoVtr(v, emChamado)).join('')}</div>`;
+  } else {
+    $('#escolha-vtr').innerHTML = grupos
+      .map((g) => {
+        const comGente = g.vts.filter((v) => v.membros.length);
+        const pessoas = new Set(comGente.flatMap((v) => v.membros)).size;
+        const nMarc = g.vts.filter((v) => marcadas.has(v.id)).length;
+        const toda = comGente.length > 0 && comGente.every((v) => marcadas.has(v.id));
+        const aberta = unidadesAbertas.has(g.id);
+        return `<section class="grupo-unidade ${aberta ? 'aberta' : ''} ${nMarc ? 'com-marcadas' : ''}">
+          <div class="cab-unidade">
+            <button type="button" class="abrir-unidade" data-abrir="${g.id}" aria-expanded="${aberta}">
+              <span class="seta">${aberta ? '▾' : '▸'}</span> <b>${h(g.nome)}</b>
+              <small>${g.vts.length} viatura${g.vts.length > 1 ? 's' : ''} · ${pessoas} militares${nMarc ? ` · <span class="n-marc">${nMarc} marcada${nMarc > 1 ? 's' : ''}</span>` : ''}</small>
+            </button>
+            ${comGente.length ? `<button type="button" class="btn ${toda ? 'cinza' : 'vermelho'} pequeno" data-toda-unidade="${g.id}">${toda ? '✔ Toda marcada — desmarcar' : '🚨 Acionar toda a unidade'}</button>` : ''}
+          </div>
+          <div class="grade-vtr" ${aberta ? '' : 'hidden'}>${g.vts.map((v) => cartaoVtr(v, emChamado)).join('')}</div>
+        </section>`;
+      })
+      .join('');
+  }
   atualizarBotaoAcionar();
 }
 
@@ -294,7 +386,7 @@ function htmlAcionamento(a, ativo) {
     <ul class="membros">${a.membrosDetalhe
       .map((m) => `<li class="${m.ciente ? 'ciente' : ''}">${m.ciente ? '✅' : '⏳'} ${h(`${m.posto} ${m.nome}`.trim())} ${m.ciente ? `<small>${duracao(m.cienteEm - a.tempos.acionadaEm)}${m.origem === 'telegram' ? ' · ✈️ Telegram' : ''}</small>` : m.semConexao || m.semApp ? '<small>📵</small>' : m.temTelegram && !m.temPush ? '<small title="Recebe pelo Telegram">✈️</small>' : ''}</li>`)
       .join('')}</ul>
-    ${ativo ? `<div class="acoes">${todos ? '' : `<button class="btn azul pequeno" data-acao="realarmar" data-id="${a.id}" type="button">🔔 Reenviar alarme</button>`}<button class="btn cinza pequeno" data-acao="encerrar" data-id="${a.id}" type="button">Encerrar ${h(a.guarnicaoNome)}</button></div>` : ''}
+    ${ativo && estado.viaturas.find((v) => v.id === a.viaturaId)?.podeAcionar !== false ? `<div class="acoes">${todos ? '' : `<button class="btn azul pequeno" data-acao="realarmar" data-id="${a.id}" type="button">🔔 Reenviar alarme</button>`}<button class="btn cinza pequeno" data-acao="encerrar" data-id="${a.id}" type="button">Encerrar ${h(a.guarnicaoNome)}</button></div>` : ''}
   </div>`;
 }
 
@@ -329,18 +421,20 @@ function renderizarViaturas() {
   $('#ultimo-planejamento').innerHTML =
     (u ? `Último planejamento aplicado: ${h(dataHora(u.em))} por ${h(u.por)}${u.rotulo ? ` — <i>${h(u.rotulo)}</i>` : ''} (${u.viaturas} viaturas).` : '') +
     trocas.map((t) => `<br>⏰ Troca automática ${h(dataHora(t.em))}: <i>${h(t.rotulo)}</i> <button type="button" class="btn link" data-cancelar-trocas>cancelar</button>`).join('');
-  $('#lista-viaturas').innerHTML = estado.viaturas.length
-    ? estado.viaturas
-        .map(
-          (v) => `<article class="cartao vtr-lista" data-vtr="${v.id}" role="button" tabindex="0">
+  const cartao = (v) => `<article class="cartao vtr-lista" data-vtr="${v.id}" role="button" tabindex="0">
         <div class="cartao-topo"><div><span class="natureza">${h(v.prefixo)}</span> <span class="meta">${h(v.descricao)}</span></div>
-        <button class="btn laranja pequeno" type="button">Editar guarnição</button></div>
+        ${v.podeEditar ? '<button class="btn laranja pequeno" type="button">Editar guarnição</button>' : ''}</div>
         <ul class="membros">${v.membros.length ? v.membros.map((id) => `<li>${h(nomeMil(militarPorId(id)))} ${iconeApp(militarPorId(id))}</li>`).join('') : '<li><i>Sem militares — não pode ser acionada</i></li>'}</ul>
         ${v.atualizadoEm ? `<div class="meta">Alterada ${dataHora(v.atualizadoEm)}${v.atualizadoPor ? ' por ' + h(v.atualizadoPor) : ''}</div>` : ''}
-      </article>`,
-        )
+      </article>`;
+  const grupos = gruposPorUnidade(true);
+  $('#lista-viaturas').innerHTML = estado.viaturas.length
+    ? grupos
+        .map((g) => `<h3 class="titulo-unidade">${h(g.nome)} <small>${g.vts.length} viatura${g.vts.length === 1 ? '' : 's'}</small></h3>
+          ${g.vts.length ? g.vts.map(cartao).join('') : '<p class="dica">Nenhuma viatura nesta unidade. Abra uma viatura e escolha a unidade.</p>'}`)
         .join('')
     : '<p class="vazio">Nenhuma viatura. Toque em “+ Nova viatura”.</p>';
+  if ($('#dlg-unidades').open) renderizarUnidades();
 }
 
 function iconeApp(m) {
@@ -355,15 +449,26 @@ function iconeApp(m) {
 
 function renderizarMilitares() {
   const q = $('#busca-mil').value.trim().toLowerCase();
-  const lista = estado.militares.filter((m) => !q || `${m.nome} ${m.nomeGuerra} ${m.matricula} ${m.posto}`.toLowerCase().includes(q));
+  // filtro por unidade
+  const sel = $('#filtro-unidade');
+  const valor = sel.options.length ? sel.value : '*';
+  sel.innerHTML = `<option value="*">Todas as unidades</option>${(estado.unidades || []).map((u) => `<option value="${u.id}">${h(u.nome)}</option>`).join('')}<option value="">Sem lotação</option>`;
+  sel.value = [...sel.options].some((o) => o.value === valor) ? valor : '*';
+  $('#destino-transferir').innerHTML = `<option value="">— escolha a unidade —</option>${(estado.unidades || []).map((u) => `<option value="${u.id}">${h(u.nome)}</option>`).join('')}<option value="__sem">Sem lotação</option>`;
+  const fu = sel.value;
+  const lista = estado.militares.filter((m) => (!q || `${m.nome} ${m.nomeGuerra} ${m.matricula} ${m.posto}`.toLowerCase().includes(q)) && (fu === '*' || (m.unidadeId || '') === fu));
+  for (const id of [...selecionadosMil]) if (!estado.militares.some((m) => m.id === id)) selecionadosMil.delete(id);
+  const admin = souAdmin();
+  const nomeU = (id) => (estado.unidades || []).find((u) => u.id === id)?.nome;
+  $('#n-selecionados').textContent = selecionadosMil.size ? `${selecionadosMil.size} selecionado(s)` : 'Marque os militares na lista';
   $('#lista-militares').innerHTML = lista.length
-    ? `<div class="rolagem"><table class="tabela"><thead><tr><th>Militar</th><th>Número</th><th>Viatura</th><th>App</th><th>Acesso</th></tr></thead><tbody>${lista
+    ? `<div class="rolagem"><table class="tabela"><thead><tr>${admin ? `<th><input type="checkbox" id="marcar-mil-todos" title="Marcar todos da lista" ${lista.every((m) => selecionadosMil.has(m.id)) ? 'checked' : ''}></th>` : ''}<th>Militar</th><th>Número</th><th>Unidade</th><th>Viatura</th><th>App</th><th>Acesso</th></tr></thead><tbody>${lista
         .map((m) => {
           const vs = viaturasDe(m.id);
-          return `<tr data-mil="${m.id}" role="button"><td><b>${h(nomeMil(m))}</b><br><small>${h(m.nome)}</small></td><td>${h(m.matricula)}</td><td>${vs.length ? vs.map((v) => h(v.prefixo)).join(' + ') : '—'}</td><td>${iconeApp(m)}</td>
-          <td><span class="etiqueta ${m.papel}">${m.papel === 'cbu' ? 'CBU/Oficial' : m.papel === 'admin' ? 'Admin' : 'Militar'}</span>${m.ativo === false ? ' <span class="etiqueta inativo">inativo</span>' : ''}</td></tr>`;
+          return `<tr data-mil="${m.id}" role="button">${admin ? `<td class="col-marca"><input type="checkbox" data-sel-mil="${m.id}" ${selecionadosMil.has(m.id) ? 'checked' : ''}></td>` : ''}<td><b>${h(nomeMil(m))}</b><br><small>${h(m.nome)}</small></td><td>${h(m.matricula)}</td><td>${h(nomeU(m.unidadeId) || '—')}</td><td>${vs.length ? vs.map((v) => h(v.prefixo)).join(' + ') : '—'}</td><td>${iconeApp(m)}</td>
+          <td><span class="etiqueta ${m.papel}">${h(ROTULOS_PAPEL[m.papel] || 'Militar')}</span>${m.ativo === false ? ' <span class="etiqueta inativo">inativo</span>' : ''}</td></tr>`;
         })
-        .join('')}</tbody></table></div><p class="dica">📱 app instalado · 📱⚠️ o último push não chegou (toque para ver) · ✈️ conectado pelo Telegram · ⚪ ainda não entrou no app · 📵 iPhone sem conexão. Toque no militar para editar.</p>`
+        .join('')}</tbody></table></div><p class="dica">📱 app instalado · 📱⚠️ o último push não chegou (toque para ver) · ✈️ conectado pelo Telegram · ⚪ ainda não entrou no app · 📵 iPhone sem conexão. Toque no militar para ${admin ? 'editar' : 'ver'}.</p>`
     : '<p class="vazio">Nenhum militar encontrado.</p>';
 }
 
@@ -382,15 +487,41 @@ function renderizarAvisos() {
 }
 
 // ------------------------------------------------------------------ acionar
+/** "Acionar toda a unidade": marca todas as viaturas com guarnição da unidade e vai para a confirmação. */
+function acionarUnidade(unidadeId) {
+  const g = gruposPorUnidade(false, true).find((x) => x.id === unidadeId);
+  if (!g) return;
+  const comGente = g.vts.filter((v) => v.membros.length);
+  if (comGente.every((v) => marcadas.has(v.id))) {
+    comGente.forEach((v) => marcadas.delete(v.id)); // já estava toda marcada: desmarca
+    return renderizarEscolhaVtr();
+  }
+  comGente.forEach((v) => marcadas.add(v.id));
+  unidadesAbertas.add(unidadeId);
+  renderizarEscolhaVtr();
+  if (!$('#natureza').value.trim()) {
+    $('#erro-acionar').textContent = `${g.nome}: ${comGente.length} viatura(s) marcada(s). Digite a natureza da ocorrência e toque em ACIONAR.`;
+    $('#natureza').focus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  $('#erro-acionar').textContent = '';
+  confirmarAcionamento();
+}
+
 function confirmarAcionamento(e) {
-  e.preventDefault();
+  e?.preventDefault();
   const natureza = $('#natureza').value.trim();
   const mensagem = $('#form-acionar').elements.mensagem.value.trim();
   const vts = estado.viaturas.filter((v) => marcadas.has(v.id));
   if (!natureza || !vts.length) return;
   const ocupadas = vts.filter((v) => estado.ativos.some((a) => a.viaturaId === v.id));
   $('#resumo-acionar').innerHTML = `<div class="resumo-natureza">${h(natureza)}</div>${mensagem ? `<p>${h(mensagem)}</p>` : ''}
-    ${vts.map((v) => `<div class="resumo-vtr"><b>${h(v.prefixo)}</b>: ${resumoGu(v)}</div>`).join('')}
+    ${gruposPorUnidade()
+      .map((g) => ({ ...g, vts: g.vts.filter((v) => marcadas.has(v.id)) }))
+      .filter((g) => g.vts.length)
+      .map((g, _, todos) => `${todos.length > 1 || g.id ? `<div class="resumo-unidade">${h(g.nome)}</div>` : ''}${g.vts.map((v) => `<div class="resumo-vtr"><b>${h(v.prefixo)}</b>: ${resumoGu(v)}</div>`).join('')}`)
+      .join('')}
     ${ocupadas.length ? `<p class="erro">Atenção: ${ocupadas.map((v) => h(v.prefixo)).join(', ')} já ${ocupadas.length > 1 ? 'estão' : 'está'} em outro chamado.</p>` : ''}
     <p class="dica">O alarme toca no volume máximo, com a natureza falada, flash e tela piscando, até cada militar tocar em A POSTOS.</p>`;
   const dlg = $('#dlg-confirmar');
@@ -426,6 +557,10 @@ function abrirViatura(id) {
   f.elements.id.value = viaturaEdicao?.id || '';
   f.elements.prefixo.value = viaturaEdicao?.prefixo || '';
   f.elements.descricao.value = viaturaEdicao?.descricao || '';
+  $('#sel-unidade').innerHTML = `<option value="">— Sem unidade —</option>${(estado.unidades || []).map((u) => `<option value="${u.id}">${h(u.nome)}</option>`).join('')}`;
+  $('#sel-unidade').value = viaturaEdicao?.unidadeId || '';
+  for (const k of ['prefixo', 'descricao', 'unidadeId']) f.elements[k].disabled = !souAdmin();
+  $('#excluir-viatura').hidden = !viaturaEdicao || !souAdmin();
   $('#titulo-viatura').textContent = viaturaEdicao ? `Viatura ${viaturaEdicao.prefixo}` : 'Nova viatura';
   $('#excluir-viatura').hidden = !viaturaEdicao;
   membrosEdicao = new Set(viaturaEdicao?.membros || []);
@@ -455,7 +590,7 @@ async function salvarViatura(e) {
   e.preventDefault();
   const f = e.target;
   try {
-    await api('POST', '/api/viaturas', { id: f.elements.id.value || undefined, prefixo: f.elements.prefixo.value, descricao: f.elements.descricao.value, membros: [...membrosEdicao] });
+    await api('POST', '/api/viaturas', { id: f.elements.id.value || undefined, prefixo: f.elements.prefixo.value, descricao: f.elements.descricao.value, unidadeId: f.elements.unidadeId.value || null, membros: [...membrosEdicao] });
     $('#dlg-viatura').close();
   } catch (err) {
     $('#erro-viatura').textContent = err.message;
@@ -479,6 +614,8 @@ function abrirMilitar(id, preencher, depois) {
   f.reset();
   for (const k of ['id', 'matricula', 'posto', 'nome', 'nomeGuerra']) f.elements[k].value = militarEdicao?.[k] || preencher?.[k] || '';
   f.elements.papel.value = militarEdicao?.papel || 'militar';
+  $('#sel-lotacao').innerHTML = `<option value="">— Sem lotação —</option>${(estado.unidades || []).map((u) => `<option value="${u.id}">${h(u.nome)}</option>`).join('')}`;
+  f.elements.unidadeId.value = militarEdicao?.unidadeId || '';
   f.elements.ativo.checked = militarEdicao ? militarEdicao.ativo !== false : true;
   f.elements.cpf4.required = !militarEdicao;
   f.elements.cpf4.placeholder = militarEdicao ? '•••• (em branco mantém)' : '0000';
@@ -488,7 +625,8 @@ function abrirMilitar(id, preencher, depois) {
   $$('input, select, button[type=submit]', f).forEach((el) => (el.disabled = bloqueado && el.name !== 'id'));
   $('#erro-militar').textContent = bloqueado ? 'Só o administrador altera administradores.' : '';
   // promover / rebaixar é só com o administrador
-  if (!bloqueado && estado.eu.papel !== 'admin') f.elements.papel.disabled = true;
+  if (!souAdmin()) $$('input, select, button[type=submit]', f).forEach((el) => (el.disabled = el.name !== 'id'));
+  $('#excluir-militar').hidden = !militarEdicao || !souAdmin();
   $('#dica-papel').hidden = estado.eu.papel === 'admin';
   mostrarEstadoPush(militarEdicao);
   $('#dlg-militar').showModal();
@@ -915,4 +1053,94 @@ function perguntar(texto, { ok = 'OK', cancelar = 'Cancelar' } = {}) {
 
 function avisar(texto) {
   return perguntar(texto, { cancelar: null });
+}
+
+// ------------------------------------------------------------------ unidades e frações
+function renderizarUnidades() {
+  const lista = estado.unidades || [];
+  $('#lista-unidades').innerHTML = lista.length
+    ? lista
+        .map((u, i) => {
+          const n = estado.viaturas.filter((v) => v.unidadeId === u.id).length;
+          return `<div class="linha-unidade" data-unidade="${u.id}">
+            <span class="nome-unidade"><b>${h(u.nome)}</b> <small>${n} viatura${n === 1 ? '' : 's'}</small></span>
+            <span class="acoes-unidade">
+              <button class="btn link" type="button" data-mover="-1" ${i === 0 ? 'disabled' : ''} title="Subir">▲</button>
+              <button class="btn link" type="button" data-mover="1" ${i === lista.length - 1 ? 'disabled' : ''} title="Descer">▼</button>
+              <button class="btn link" type="button" data-renomear>renomear</button>
+              <button class="btn link perigo" type="button" data-excluir-unidade>excluir</button>
+            </span></div>`;
+        })
+        .join('')
+    : '<p class="vazio">Nenhuma unidade. Adicione abaixo.</p>';
+}
+
+async function acaoUnidade(e) {
+  const linha = e.target.closest('[data-unidade]');
+  if (!linha) return;
+  const id = linha.dataset.unidade;
+  const u = (estado.unidades || []).find((x) => x.id === id);
+  $('#erro-unidades').textContent = '';
+  try {
+    if (e.target.closest('[data-mover]')) {
+      await api('POST', `/api/unidades/${id}/mover`, { direcao: Number(e.target.closest('[data-mover]').dataset.mover) });
+    } else if (e.target.closest('[data-renomear]')) {
+      linha.querySelector('.nome-unidade').innerHTML = `<input class="renomear" value="${h(u.nome)}" maxlength="60" /> <button class="btn laranja pequeno" type="button" data-salvar-nome>Salvar</button>`;
+      linha.querySelector('input.renomear').focus();
+      return;
+    } else if (e.target.closest('[data-salvar-nome]')) {
+      await api('POST', '/api/unidades', { id, nome: linha.querySelector('input.renomear').value });
+    } else if (e.target.closest('[data-excluir-unidade]')) {
+      const n = estado.viaturas.filter((v) => v.unidadeId === id).length;
+      if (!(await perguntar(`Excluir ${u.nome}?${n ? ` As ${n} viatura(s) dela ficam “sem unidade” (não são apagadas).` : ''}`))) return;
+      await api('DELETE', `/api/unidades/${id}`);
+    } else return;
+    await carregarEstado();
+    renderizarUnidades();
+  } catch (err) {
+    $('#erro-unidades').textContent = err.message;
+  }
+}
+
+async function adicionarUnidade() {
+  const nome = $('#nova-unidade').value.trim();
+  if (!nome) return;
+  try {
+    await api('POST', '/api/unidades', { nome });
+    $('#nova-unidade').value = '';
+    $('#erro-unidades').textContent = '';
+    await carregarEstado();
+    renderizarUnidades();
+  } catch (err) {
+    $('#erro-unidades').textContent = err.message;
+  }
+}
+
+// ------------------------------------------------------------------ transferir militares (administrador geral)
+async function transferirSelecionados() {
+  const destino = $('#destino-transferir').value;
+  if (!selecionadosMil.size) return avisar('Marque os militares na lista (caixinha à esquerda).');
+  if (!destino) return avisar('Escolha a unidade de destino.');
+  const unidadeId = destino === '__sem' ? null : destino;
+  const nome = unidadeId ? (estado.unidades || []).find((u) => u.id === unidadeId)?.nome : 'sem lotação';
+  if (!(await perguntar(`Transferir ${selecionadosMil.size} militar(es) para ${nome}?`))) return;
+  try {
+    const r = await api('POST', '/api/militares/transferir', { ids: [...selecionadosMil], unidadeId });
+    selecionadosMil.clear();
+    await carregarEstado();
+    avisar(`${r.transferidos} militar(es) transferido(s) para ${nome}.`);
+  } catch (err) {
+    avisar(err.message);
+  }
+}
+
+async function lotacaoPelasGuarnicoes() {
+  if (!(await perguntar('Definir a lotação de quem ainda está SEM lotação pela unidade da viatura em que ele está hoje? (Quem já tem lotação não muda.)'))) return;
+  try {
+    const r = await api('POST', '/api/militares/lotacao-pelas-guarnicoes');
+    await carregarEstado();
+    avisar(`${r.definidos} militar(es) receberam lotação.`);
+  } catch (err) {
+    avisar(err.message);
+  }
 }

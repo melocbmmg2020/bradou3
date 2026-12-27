@@ -185,3 +185,29 @@ label.arquivo input { display: none; }
 
 .janela.pequena { max-width: 420px; }
 .texto-pergunta { font-size: 1.05rem; line-height: 1.4; margin: .2rem 0 1rem; white-space: pre-line; }
+
+/* unidades e frações */
+.grupo-unidade { background: #fff; border: 2px solid #0001; border-radius: 12px; margin: 0 0 10px; overflow: hidden; }
+.grupo-unidade.com-marcadas { border-color: #d7141a55; }
+.cab-unidade { display: flex; align-items: center; gap: 8px; padding: 8px 10px; flex-wrap: wrap; }
+.abrir-unidade { flex: 1; min-width: 200px; text-align: left; background: none; border: 0; font: inherit; cursor: pointer; padding: 6px 2px; font-size: 17px; }
+.abrir-unidade small { display: block; color: var(--cinza2); font-size: 12px; margin-top: 2px; }
+.abrir-unidade .seta { display: inline-block; width: 1em; color: var(--laranja1, #F47920); }
+.abrir-unidade .n-marc { color: var(--vermelho); font-weight: 700; }
+.grupo-unidade .grade-vtr { padding: 0 10px 10px; }
+.titulo-unidade { margin: 18px 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--laranja1, #F47920); }
+.titulo-unidade small { font-weight: 400; color: var(--cinza2); font-size: 13px; }
+.resumo-unidade { margin: 10px 0 2px; font-weight: 800; text-transform: uppercase; font-size: 12px; color: var(--cinza2); }
+.linha-unidade { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #0001; flex-wrap: wrap; }
+.linha-unidade small { color: var(--cinza2); }
+.linha-unidade input.renomear { padding: 6px 8px; }
+.linha-nova-unidade { display: flex; gap: 8px; margin-top: 12px; }
+.linha-nova-unidade input { flex: 1; }
+.barra-transferir { align-items: center; gap: 8px; flex-wrap: wrap; background: #fff; border-radius: 10px; padding: 8px 10px; margin: 6px 0 10px; }
+.barra-transferir #n-selecionados { font-size: 13px; color: var(--cinza2); }
+#filtro-unidade { max-width: 220px; }
+.col-marca { width: 34px; text-align: center; }
+.etiqueta.sentinela { background: #e8f1ff; color: #1d4ed8; }
+.etiqueta.cobom { background: #fde8e8; color: #b91c1c; }
+.barra-transferir select { width: auto; min-width: 200px; flex: 0 1 260px; margin: 0; }
+.barra-transferir .btn { margin: 0; }
