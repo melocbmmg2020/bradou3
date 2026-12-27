@@ -192,7 +192,7 @@
   <dialog id="dlg-unidades" class="janela">
     <form method="dialog">
       <h2>Unidades e frações</h2>
-      <p class="dica">Cada viatura pertence a uma unidade. Na aba ACIONAR, as viaturas aparecem separadas por unidade, com o botão “Acionar toda a unidade”.</p>
+      <p class="dica">Cada viatura pertence a uma unidade. Para expandir o sistema: adicione a unidade abaixo e use “+ viatura” para cadastrar as viaturas dela (com a guarnição). Na aba ACIONAR, cada unidade ganha o botão “Acionar toda a unidade”.</p>
       <div id="lista-unidades"></div>
       <div class="linha-nova-unidade">
         <input id="nova-unidade" placeholder="Nova unidade ou fração (ex.: Pelotão Norte)" maxlength="60" autocomplete="off" />
@@ -218,7 +218,7 @@
             <option value="militar">Militar (só recebe o chamado)</option>
             <option value="sentinela">Sentinela (aciona a própria unidade)</option>
             <option value="cbu">CBU / Sub-CBU (aciona e monta guarnições da própria unidade)</option>
-            <option value="cobom">COBOM (aciona qualquer unidade)</option>
+            <option value="cobom">COBOM (aciona qualquer unidade; cria unidades e viaturas)</option>
             <option value="admin" id="opcao-admin">Administrador geral (tudo)</option>
           </select>
           <small class="dica" id="dica-papel" hidden>Só o administrador geral promove, rebaixa e transfere.</small>

@@ -237,17 +237,20 @@ function criarApp({ store, servico, voz }) {
   });
 
   rota('POST', '/api/viaturas', 'cbu', ({ eu, corpo }) => {
-    if (permissoes(eu).editaTudo) return servico.salvarViatura(corpo, eu);
+    if (permissoes(eu).cadastraEstrutura) return servico.salvarViatura(corpo, eu);
     // CBU: só a guarnição das viaturas da própria unidade
     const v = corpo.id ? store.viatura(corpo.id) : null;
-    if (!v || !podeEditarGuarnicao(eu, v)) throw erro(403, v ? 'Esta viatura não é da sua unidade' : 'Só o administrador geral cadastra viaturas');
+    if (!v || !podeEditarGuarnicao(eu, v)) throw erro(403, v ? 'Esta viatura não é da sua unidade' : 'Só o COBOM ou o administrador geral cadastra viaturas');
     if (Array.isArray(corpo.membros)) servico.definirMembros(v, corpo.membros, eu);
     return v;
   });
-  rota('DELETE', '/api/viaturas/:id', 'admin', ({ params }) => (servico.removerViatura(params.id), { ok: true }));
-  rota('POST', '/api/unidades', 'admin', ({ corpo }) => servico.salvarUnidade(corpo));
-  rota('POST', '/api/unidades/:id/mover', 'admin', ({ params, corpo }) => servico.moverUnidade(params.id, Number(corpo.direcao)));
-  rota('DELETE', '/api/unidades/:id', 'admin', ({ params }) => (servico.removerUnidade(params.id), { ok: true }));
+  const estrutura = (eu) => {
+    if (!permissoes(eu).cadastraEstrutura) throw erro(403, 'Só o COBOM ou o administrador geral altera unidades e viaturas');
+  };
+  rota('DELETE', '/api/viaturas/:id', 'cbu', ({ eu, params }) => (estrutura(eu), servico.removerViatura(params.id), { ok: true }));
+  rota('POST', '/api/unidades', 'cbu', ({ eu, corpo }) => (estrutura(eu), servico.salvarUnidade(corpo)));
+  rota('POST', '/api/unidades/:id/mover', 'cbu', ({ eu, params, corpo }) => (estrutura(eu), servico.moverUnidade(params.id, Number(corpo.direcao))));
+  rota('DELETE', '/api/unidades/:id', 'cbu', ({ eu, params }) => (estrutura(eu), servico.removerUnidade(params.id), { ok: true }));
   rota('POST', '/api/viaturas/:id/membros', 'cbu', ({ eu, params, corpo }) => {
     const v = store.viatura(params.id);
     if (!v) throw erro(404, 'Viatura não encontrada');
@@ -262,7 +265,7 @@ function criarApp({ store, servico, voz }) {
     'cbu',
     async ({ eu, corpo }) => {
       const p = permissoes(eu);
-      if (!p.editaTudo && !p.editaGuarnicaoUnidade) throw erro(403, 'Sem permissão para importar o planejamento');
+      if (!p.cadastraEstrutura && !p.editaGuarnicaoUnidade) throw erro(403, 'Sem permissão para importar o planejamento');
       const pdf = corpo.pdfBase64 ? Buffer.from(String(corpo.pdfBase64).replace(/^data:[^,]*,/, ''), 'base64') : null;
       if (!pdf && !String(corpo.texto || '').trim()) throw erro(400, 'Envie o PDF do planejamento ou cole o texto');
       if (pdf && pdf.subarray(0, 5).toString() !== '%PDF-') throw erro(400, 'O arquivo enviado não é um PDF');
@@ -273,7 +276,7 @@ function criarApp({ store, servico, voz }) {
   rota('POST', '/api/planejamento/aplicar', 'cbu', ({ eu, corpo }) => ({ viaturas: servico.aplicarPlanejamento(corpo, eu), ignoradas: servico.ultimasIgnoradas || [] }));
   rota('POST', '/api/planejamento/cancelar-trocas', 'cbu', ({ eu }) => {
     const p = permissoes(eu);
-    if (!p.editaTudo && !p.editaGuarnicaoUnidade) throw erro(403, 'Sem permissão');
+    if (!p.cadastraEstrutura && !p.editaGuarnicaoUnidade) throw erro(403, 'Sem permissão');
     servico.cancelarTrocas();
     return { ok: true };
   });

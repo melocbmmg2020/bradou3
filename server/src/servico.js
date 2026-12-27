@@ -25,7 +25,9 @@ const CONFIG_PADRAO = Object.freeze({
  *  militar    só recebe o acionamento
  *  sentinela  aciona as viaturas da PRÓPRIA unidade (lotação)
  *  cbu        aciona e monta as guarnições das viaturas da própria unidade
- *  cobom      aciona QUALQUER unidade e viatura (não altera cadastros)
+ *  cobom      aciona QUALQUER unidade e viatura; expande o sistema: cria
+ *             unidades e viaturas e monta as guarnições (não transfere
+ *             militares nem promove)
  *  admin      administrador geral: tudo, inclusive promover/rebaixar e
  *             transferir militares e viaturas entre unidades
  */
@@ -44,6 +46,8 @@ function permissoes(eu) {
     acionaUnidade: (papel === 'sentinela' || papel === 'cbu') && !!unidadeId,
     editaGuarnicaoUnidade: papel === 'cbu' && !!unidadeId,
     editaTudo: papel === 'admin',
+    // criar/renomear unidades, cadastrar viaturas e montar guarnições de qualquer unidade
+    cadastraEstrutura: papel === 'admin' || papel === 'cobom',
     semLotacao: (papel === 'sentinela' || papel === 'cbu') && !unidadeId,
   };
 }
@@ -55,7 +59,7 @@ function podeAcionarViatura(eu, v) {
 
 function podeEditarGuarnicao(eu, v) {
   const p = permissoes(eu);
-  return p.editaTudo || (p.editaGuarnicaoUnidade && v.unidadeId === p.unidadeId);
+  return p.cadastraEstrutura || (p.editaGuarnicaoUnidade && v.unidadeId === p.unidadeId);
 }
 
 /** Próximo instante (hora cheia) em que o relógio local marca `hora`, depois de `desde`. */
@@ -525,8 +529,8 @@ class Servico extends EventEmitter {
     if (!Array.isArray(atribuicoes) || !atribuicoes.length) throw erro(400, 'Nada para aplicar');
     // CBU: só as viaturas da própria unidade (as outras são ignoradas)
     const p = permissoes(autor);
-    if (!p.editaTudo && !p.editaGuarnicaoUnidade) throw erro(403, 'Sem permissão para montar guarnições');
-    const escopo = p.editaTudo ? null : p.unidadeId;
+    if (!p.cadastraEstrutura && !p.editaGuarnicaoUnidade) throw erro(403, 'Sem permissão para montar guarnições');
+    const escopo = p.cadastraEstrutura ? null : p.unidadeId;
     const dentro = (lista) => (lista || []).filter((a) => {
       const v = this.store.viatura(a.viaturaId);
       return v && (!escopo || v.unidadeId === escopo);

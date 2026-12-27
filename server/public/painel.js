@@ -281,8 +281,8 @@ function renderizar() {
   // o que cada acesso vê
   const p = perm();
   $('#abas button[data-aba=acessos]').hidden = !p.editaTudo;
-  $('#nova-vtr').hidden = $('#abrir-unidades').hidden = !p.editaTudo;
-  $('#abrir-importar').hidden = !(p.editaTudo || p.editaGuarnicaoUnidade);
+  $('#nova-vtr').hidden = $('#abrir-unidades').hidden = !p.cadastraEstrutura;
+  $('#abrir-importar').hidden = !(p.cadastraEstrutura || p.editaGuarnicaoUnidade);
   $('#novo-mil').hidden = $('#abrir-lote').hidden = !p.editaTudo;
   $('#barra-transferir').hidden = !p.editaTudo;
   renderizarEscolhaVtr();
@@ -550,7 +550,7 @@ function confirmarAcionamento(e) {
 let membrosEdicao = new Set();
 let viaturaEdicao = null;
 
-function abrirViatura(id) {
+function abrirViatura(id, unidadeNova = null) {
   viaturaEdicao = id ? estado.viaturas.find((v) => v.id === id) : null;
   const f = $('#form-viatura');
   f.reset();
@@ -559,8 +559,9 @@ function abrirViatura(id) {
   f.elements.descricao.value = viaturaEdicao?.descricao || '';
   $('#sel-unidade').innerHTML = `<option value="">— Sem unidade —</option>${(estado.unidades || []).map((u) => `<option value="${u.id}">${h(u.nome)}</option>`).join('')}`;
   $('#sel-unidade').value = viaturaEdicao?.unidadeId || '';
-  for (const k of ['prefixo', 'descricao', 'unidadeId']) f.elements[k].disabled = !souAdmin();
-  $('#excluir-viatura').hidden = !viaturaEdicao || !souAdmin();
+  for (const k of ['prefixo', 'descricao', 'unidadeId']) f.elements[k].disabled = !perm().cadastraEstrutura;
+  $('#excluir-viatura').hidden = !viaturaEdicao || !perm().cadastraEstrutura;
+  if (!viaturaEdicao && unidadeNova) $('#sel-unidade').value = unidadeNova;
   $('#titulo-viatura').textContent = viaturaEdicao ? `Viatura ${viaturaEdicao.prefixo}` : 'Nova viatura';
   $('#excluir-viatura').hidden = !viaturaEdicao;
   membrosEdicao = new Set(viaturaEdicao?.membros || []);
@@ -1067,6 +1068,7 @@ function renderizarUnidades() {
             <span class="acoes-unidade">
               <button class="btn link" type="button" data-mover="-1" ${i === 0 ? 'disabled' : ''} title="Subir">▲</button>
               <button class="btn link" type="button" data-mover="1" ${i === lista.length - 1 ? 'disabled' : ''} title="Descer">▼</button>
+              <button class="btn link" type="button" data-nova-vtr>+ viatura</button>
               <button class="btn link" type="button" data-renomear>renomear</button>
               <button class="btn link perigo" type="button" data-excluir-unidade>excluir</button>
             </span></div>`;
@@ -1082,7 +1084,10 @@ async function acaoUnidade(e) {
   const u = (estado.unidades || []).find((x) => x.id === id);
   $('#erro-unidades').textContent = '';
   try {
-    if (e.target.closest('[data-mover]')) {
+    if (e.target.closest('[data-nova-vtr]')) {
+      $('#dlg-unidades').close();
+      return abrirViatura(null, id);
+    } else if (e.target.closest('[data-mover]')) {
       await api('POST', `/api/unidades/${id}/mover`, { direcao: Number(e.target.closest('[data-mover]').dataset.mover) });
     } else if (e.target.closest('[data-renomear]')) {
       linha.querySelector('.nome-unidade').innerHTML = `<input class="renomear" value="${h(u.nome)}" maxlength="60" /> <button class="btn laranja pequeno" type="button" data-salvar-nome>Salvar</button>`;

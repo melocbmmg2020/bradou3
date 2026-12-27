@@ -332,7 +332,7 @@ No acionamento chega a mensagem com a natureza, o complemento e o botão **✅ A
 | Militar | só recebe o acionamento |
 | Sentinela (todos os cabos e soldados) | aciona as viaturas da **própria unidade** |
 | CBU / Sub-CBU | aciona e monta as guarnições da **própria unidade** (inclusive importar o planejamento para elas) |
-| COBOM | aciona **qualquer** unidade e viatura |
+| COBOM | aciona **qualquer** unidade e viatura; **expande o sistema**: cria unidades, cadastra viaturas e monta guarnições |
 | Administrador geral (oficiais) | tudo: aciona qualquer unidade, cadastra, promove, rebaixa e **transfere** militares e viaturas |
 
 **Primeira configuração (administrador geral):**
@@ -340,5 +340,7 @@ No acionamento chega a mensagem com a natureza, o complemento e o botão **✅ A
 2. Em cada viatura → **Editar guarnição** → **Unidade / fração**.
 3. MILITARES → **Definir lotação pelas guarnições** (dá a lotação a quem está numa viatura), e para os outros: filtre, marque as caixinhas e **Transferir selecionados**.
 4. Sentinela ou CBU **sem lotação** não aciona nada até receber a unidade.
+
+**Expandir (COBOM ou administrador geral):** VIATURAS → **🏢 Unidades e frações** → digite a nova unidade → **+ Adicionar** → na linha dela, **+ viatura** (prefixo, descrição e guarnição) → **Salvar**. A unidade já aparece na aba ACIONAR.
 
 **Acionar:** na aba ACIONAR as viaturas aparecem por unidade. Toque no nome para abrir e escolher viaturas, ou em **🚨 Acionar toda a unidade**.

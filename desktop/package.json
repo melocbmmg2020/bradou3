@@ -1,7 +1,7 @@
 {
   "name": "bradou-central",
   "productName": "Bradou Central",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Central de acionamento SOU/COBOM — 5º BBM / CBMMG",
   "main": "main.js",
   "private": true,

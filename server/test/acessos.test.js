@@ -66,7 +66,14 @@ test('acessos: CBU monta guarnição só da própria unidade; só o administrado
   const tCobom = await c.entrar('104', '1040');
   assert.equal((await c.chamar('POST', `/api/viaturas/${c.vSede.id}/membros`, { membros: [c.sdSede.id, c.sdOeste.id] }, tCbu)).status, 200);
   assert.equal((await c.chamar('POST', `/api/viaturas/${c.vOeste.id}/membros`, { membros: [] }, tCbu)).status, 403);
-  assert.equal((await c.chamar('POST', `/api/viaturas/${c.vSede.id}/membros`, { membros: [] }, tCobom)).status, 403, 'COBOM não altera guarnições');
+  // COBOM expande o sistema: nova unidade, viatura nela com guarnição, e aciona
+  const nova = (await c.chamar('POST', '/api/unidades', { nome: 'Pelotão Norte' }, tCobom)).j;
+  assert.equal(nova.nome, 'Pelotão Norte');
+  const vNova = (await c.chamar('POST', '/api/viaturas', { prefixo: 'ABT 9999', unidadeId: nova.id, membros: [c.sdOeste.id] }, tCobom)).j;
+  assert.equal(vNova.unidadeId, nova.id);
+  assert.equal((await c.chamar('POST', '/api/chamados', { natureza: 'T', viaturaIds: [vNova.id] }, tCobom)).status, 200);
+  assert.equal((await c.chamar('POST', '/api/militares/transferir', { ids: [c.sdOeste.id], unidadeId: nova.id }, tCobom)).status, 403, 'COBOM não transfere militares');
+  assert.equal((await c.chamar('POST', '/api/militares', { id: c.sdOeste.id, papel: 'cbu' }, tCobom)).status, 403, 'COBOM não promove');
   assert.equal((await c.chamar('POST', '/api/viaturas', { id: c.vSede.id, unidadeId: c.oeste }, tCbu)).j.unidadeId, c.sede, 'CBU não muda a viatura de unidade');
   assert.equal((await c.chamar('POST', '/api/viaturas', { prefixo: 'NOVA 9' }, tCbu)).status, 403);
   assert.equal((await c.chamar('POST', '/api/militares/transferir', { ids: [c.sdSede.id], unidadeId: c.oeste }, tCbu)).status, 403);
@@ -76,7 +83,7 @@ test('acessos: CBU monta guarnição só da própria unidade; só o administrado
   assert.equal((await c.chamar('POST', '/api/militares/transferir', { ids: [c.sdSede.id], unidadeId: c.oeste }, c.adm)).j.transferidos, 1);
   const t = await c.entrar('101', '1010');
   assert.equal((await c.chamar('POST', '/api/chamados', { natureza: 'T', viaturaIds: [c.vOeste.id] }, t)).status, 200);
-  assert.equal((await c.chamar('POST', '/api/unidades', { nome: 'Pelotão Norte' }, c.adm)).status, 200);
+  assert.equal((await c.chamar('POST', '/api/unidades', { nome: 'Pelotão Leste' }, c.adm)).status, 200);
 
   // planejamento do CBU: só as viaturas da Sede mudam; as outras são ignoradas
   const r = await c.chamar('POST', '/api/planejamento/aplicar', { atribuicoes: [{ viaturaId: c.vSede.id, membros: [] }, { viaturaId: c.vOeste.id, membros: [] }], limparOutras: true }, tCbu);
