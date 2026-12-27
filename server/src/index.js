@@ -455,7 +455,8 @@ function iniciar() {
   console.log(voz.ativo() ? `Áudio falado (iPhone): ativo, motor "${require('./voz').motor()}"` : 'Áudio falado (iPhone): desativado — defina PUBLIC_URL');
   setInterval(() => servico.tick(), 5000).unref();
   const srv = http.createServer(app.tratar);
-  srv.listen(PORT, () => console.log(`Bradou 3.0 ouvindo em http://localhost:${PORT}`));
+  // HOST=127.0.0.1 no servidor da nuvem: só o túnel HTTPS (Tailscale Funnel) chega ao Bradou
+  srv.listen(PORT, process.env.HOST || undefined, () => console.log(`Bradou 3.0 ouvindo em http://${process.env.HOST || 'localhost'}:${PORT}`));
   const sair = () => {
     store.salvarAgora();
     process.exit(0);
