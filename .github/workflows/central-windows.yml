@@ -6,6 +6,9 @@ on:
   push:
     tags: ['v*']
 
+permissions:
+  contents: write
+
 jobs:
   instalador:
     runs-on: windows-latest
@@ -28,3 +31,11 @@ jobs:
           path: |
             desktop/dist/*.exe
             desktop/dist/*.zip
+      - name: Publicar para download direto (Releases)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          gh release delete "central-v$V" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "central-v$V" dist/*.exe dist/*.zip --title "Bradou Central $V" --notes "Baixe o arquivo .exe (instalador) ou o .zip (portátil)." --latest
