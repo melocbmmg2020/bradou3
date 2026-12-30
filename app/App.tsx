@@ -13,6 +13,7 @@ import Login from './src/telas/Login';
 import Inicio, { abrirAjustesBateria, Diagnostico } from './src/telas/Inicio';
 import Alarme from './src/telas/Alarme';
 import Central from './src/telas/Central';
+import { procurarAtualizacao } from './src/atualizacao';
 
 const DIAG_INICIAL: Diagnostico = { notificacoes: true, telaCheia: true, erroRede: '' };
 
@@ -98,6 +99,8 @@ export default function App() {
     if (!militar) return;
     tentarPush();
     atualizar();
+    const semChamado = () => !(estadoRef.current?.ativos || []).length;
+    procurarAtualizacao(semChamado);
     let timer: ReturnType<typeof setTimeout>;
     const laço = () => {
       const ativos = estadoRef.current?.ativos || [];
@@ -109,7 +112,11 @@ export default function App() {
       }, aguardando ? 3000 : ativos.length ? 5000 : 20000);
     };
     laço();
-    const subApp = AppState.addEventListener('change', (s) => s === 'active' && atualizar());
+    const subApp = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') return;
+      atualizar();
+      procurarAtualizacao(semChamado);
+    });
     const subRecebida = Notifications.addNotificationReceivedListener(() => atualizar());
     const subResposta = Notifications.addNotificationResponseReceivedListener(async (r) => {
       const d = r.notification.request.content.data as any;

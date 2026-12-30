@@ -16,6 +16,7 @@ const auth = require('./auth');
 const { Voz } = require('./voz');
 const { lerPlanejamento } = require('./planejamento');
 const { ehLinkCurto, resolverLinkCurto } = require('./local');
+const { Atualizacoes } = require('./atualizacoes');
 
 const PORT = Number(process.env.PORT || 8080);
 const ARQUIVO = process.env.DATA || path.join(__dirname, '..', 'data', 'db.json');
@@ -24,7 +25,8 @@ const PUBLICO = path.join(__dirname, '..', 'public');
 const TENTATIVAS_MAX = 5; // erros seguidos de senha antes de bloquear
 const BLOQUEIO_MIN = 15;
 
-function criarApp({ store, servico, voz, chamarHttp }) {
+function criarApp({ store, servico, voz, chamarHttp, atualizacoes }) {
+  atualizacoes = atualizacoes || new Atualizacoes(store);
   if (!servico.telegram) new Telegram(store, servico);
   const clientesSSE = new Map(); // res -> militar
   let pendenteSSE = null;
@@ -131,6 +133,7 @@ function criarApp({ store, servico, voz, chamarHttp }) {
     for (const m of store.db.militares) if (m.pushToken === corpo.token && m.id !== eu.id) m.pushToken = null;
     eu.pushToken = corpo.token || null;
     eu.plataforma = corpo.plataforma || null;
+    if (corpo.versaoApp) eu.versaoApp = { versao: String(corpo.versaoApp).slice(0, 20), atualizacao: String(corpo.atualizacao || '').slice(0, 60), em: Date.now() };
     store.marcar();
     servico.emit('mudou', { tipo: 'militar', id: eu.id });
     return { ok: true };
@@ -171,13 +174,47 @@ function criarApp({ store, servico, voz, chamarHttp }) {
   // ------------------------------------------------- central (CBU / oficial)
   rota('GET', '/api/central/estado', 'cbu', ({ eu }) => servico.estadoDaCentral(eu));
 
+  // ------------------------------------------- atualização remota do app (expo-updates)
+  const baseDe = (req) => {
+    if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/+$/, '');
+    const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+    const local = /^(localhost|127\.|10\.|192\.168\.|\[::1\])/.test(host);
+    const proto = String(req.headers['x-forwarded-proto'] || (local ? 'http' : 'https')).split(',')[0];
+    return `${proto}://${host}`;
+  };
+  rota('GET', '/api/atualizacao/manifest', null, ({ req }) => {
+    const r = atualizacoes.manifest(req.headers, baseDe(req));
+    return { __bruto: r.corpo, status: r.status, cabecalhos: r.cabecalhos };
+  });
+  rota('GET', '/api/atualizacao/arquivo/:chave', null, ({ params }) => {
+    const a = atualizacoes.arquivo(params.chave);
+    if (!a) throw erro(404, 'Arquivo não encontrado');
+    return { __bruto: a.buf, cabecalhos: { 'Content-Type': a.tipo, 'Cache-Control': 'public, max-age=31536000, immutable' } };
+  });
+  rota('GET', '/api/admin/atualizacao-app', 'admin', () => atualizacoes.listar());
+  rota('POST', '/api/admin/atualizacao-app', 'admin', ({ eu, corpo }) => {
+    const r = atualizacoes.instalar(corpo.arquivo, nomeDe(eu));
+    servico.emit('mudou', {});
+    return r;
+  }, 60e6);
+  rota('DELETE', '/api/admin/atualizacao-app/:runtime', 'admin', ({ params }) => (atualizacoes.remover(params.runtime), { ok: true }));
+
+  // mensagem de voz gravada na central: baixada pelo celular com link assinado
+  rota('GET', '/api/voz-gravada/:arquivo', null, ({ params, url }) => {
+    const id = params.arquivo.replace(/\.wav$/, '');
+    if (!servico.gravacoes.conferir(id, url.searchParams.get('k'))) throw erro(403, 'Assinatura inválida');
+    const wav = servico.gravacoes.obter(id);
+    if (!wav) throw erro(404, 'Gravação indisponível');
+    return { __bruto: wav, tipo: 'audio/wav', nome: `${id}.wav`, inline: true };
+  });
+
   rota('POST', '/api/chamados', 'cbu', async ({ eu, corpo }) => {
     // link curto do Google Maps (maps.app.goo.gl): descobre as coordenadas para o Waze
     let localResolvido = '';
     if (corpo.local && ehLinkCurto(corpo.local)) localResolvido = await resolverLinkCurto(String(corpo.local).trim(), { chamarHttp: chamarHttp || fetch }).catch(() => '');
     const r = servico.acionar({ ...corpo, localResolvido }, eu);
     return { ocorrencia: r.ocorrencia, acionamentos: r.acionamentos.map((a) => servico.detalharAcionamento(a)) };
-  });
+  }, 4e6);
 
   const acionamentoDoMeuEscopo = (eu, id) => {
     const ac = store.acionamento(id);
@@ -346,7 +383,7 @@ function criarApp({ store, servico, voz, chamarHttp }) {
         const saida = await r.fn({ req, res, url, params, corpo, eu, token });
         if (res.destroyed || res.writableEnded) return;
         if (saida && saida.__bruto != null) {
-          res.writeHead(200, { 'Content-Type': saida.tipo, 'Content-Disposition': `${saida.inline ? 'inline' : 'attachment'}; filename="${saida.nome}"`, 'Cache-Control': 'private, max-age=3600' });
+          res.writeHead(saida.status || 200, saida.cabecalhos || { 'Content-Type': saida.tipo, 'Content-Disposition': `${saida.inline ? 'inline' : 'attachment'}; filename="${saida.nome}"`, 'Cache-Control': 'private, max-age=3600' });
           return res.end(saida.__bruto);
         }
         return responder(res, 200, saida);

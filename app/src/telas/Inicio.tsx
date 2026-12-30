@@ -3,6 +3,7 @@ import { Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { Acionamento, EstadoMilitar, estouAPostos } from '../api';
 import { Cabecalho, Vertice } from '../componentes/Identidade';
 import { BotoesMapa } from '../componentes/BotoesMapa';
+import { OuvirVoz } from '../componentes/OuvirVoz';
 import { cores } from '../tema';
 
 export type Diagnostico = { notificacoes: boolean; telaCheia: boolean; erroRede: string };
@@ -122,6 +123,7 @@ function CartaoChamado({ ac, eu, aoConfirmar }: { ac: Acionamento; eu: string; a
       <Text style={e.cartaoNat}>{ac.ocorrencia.natureza}</Text>
       {!!ac.ocorrencia.mensagem && <Text style={e.cartaoMsg}>{ac.ocorrencia.mensagem}</Text>}
       <BotoesMapa local={ac.ocorrencia.local} />
+      <OuvirVoz voz={ac.ocorrencia.voz} />
       <Text style={e.cartaoMeta}>
         {new Date(ac.tempos.acionadaEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
         {ac.ocorrencia.criadoPorNome ? ` · acionado por ${ac.ocorrencia.criadoPorNome}` : ''}

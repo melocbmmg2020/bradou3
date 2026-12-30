@@ -43,7 +43,7 @@ export type Acionamento = {
   rotulo: string;
   guarnicaoNome: string; // prefixo da viatura
   viatura: string; // descrição da viatura
-  ocorrencia: { id: string; numero: string; natureza: string; mensagem?: string; endereco?: string; obs?: string; criadoPorNome?: string; local?: { texto: string; maps?: string | null; waze?: string | null } | null };
+  ocorrencia: { id: string; numero: string; natureza: string; mensagem?: string; endereco?: string; obs?: string; criadoPorNome?: string; local?: { texto: string; maps?: string | null; waze?: string | null } | null; voz?: { url: string; duracao: number } | null };
   tempos: { acionadaEm: number; todosAPostosEm?: number };
   aPostos: { n: number; total: number };
   alertas: { tipo: string; msg: string; militarId?: string }[];

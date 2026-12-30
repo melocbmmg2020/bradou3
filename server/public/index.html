@@ -76,6 +76,15 @@
               <button type="button" class="btn azul pequeno" id="conferir-local">🗺️ conferir</button>
             </span>
           </label>
+          <div class="bloco-voz">
+            <span class="rotulo-voz">Mensagem de voz <small>(opcional: grave no microfone do PC; toca no celular depois da natureza, e vai como áudio no Telegram)</small></span>
+            <div class="linha-voz">
+              <button type="button" class="btn vermelho pequeno" id="gravar-voz">🎙️ Gravar</button>
+              <span id="estado-voz" class="dica"></span>
+              <audio id="ouvir-voz" controls hidden></audio>
+              <button type="button" class="btn link" id="apagar-voz" hidden>apagar gravação</button>
+            </div>
+          </div>
 
           <h2>2. Viaturas <small>(toque para marcar uma ou várias)</small>
             <button type="button" class="btn link" id="marcar-todas">marcar todas</button>
@@ -146,6 +155,12 @@
             <button class="btn azul" type="submit">Salvar robô do Telegram</button>
             <p class="dica" id="ok-telegram"></p>
           </form>
+          <form id="form-atualizacao-app" class="grade-2">
+            <label>Atualização do app (celulares Android): arquivo <b>.bradou</b> gerado no GitHub
+              <input name="arquivo" type="file" accept=".bradou" /></label>
+            <button class="btn azul" type="submit">📲 Enviar atualização aos celulares</button>
+            <div class="dica" id="estado-atualizacao-app"></div>
+          </form>
           <form id="form-senha" class="grade-2">
             <label>Senha atual do administrador<input name="atual" type="password" autocomplete="current-password" /></label>
             <label>Nova senha (mín. 8)<input name="nova" type="password" autocomplete="new-password" /></label>
@@ -168,6 +183,18 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-militares-vtr" class="janela">
+    <form method="dialog">
+      <h2 id="titulo-militares-vtr">Acionar só alguns militares</h2>
+      <p class="dica">Marque quem deve receber o alarme (ex.: tirar a hora na sentinela). Só o celular deles toca.</p>
+      <div id="lista-militares-vtr" class="lista-marcar"></div>
+      <div class="botoes">
+        <button class="btn cinza" value="nao">Cancelar</button>
+        <button class="btn link" value="todos" type="submit">Toda a guarnição</button>
+        <button class="btn laranja" value="sim">Só os marcados</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="dlg-confirmar" class="janela">
     <form method="dialog">
       <h2>Confirmar acionamento</h2>
@@ -240,6 +267,7 @@
       <label class="linha"><input type="checkbox" name="ativo" checked /> Ativo (pode entrar e ser acionado)</label>
       <div id="bloco-push" class="bloco-push" hidden>
         <div><b>Push no celular:</b> <span id="estado-push"></span></div>
+        <div><b>Versão do app:</b> <span id="versao-app"></span></div>
         <button class="btn cinza pequeno" type="button" id="testar-push">🔔 Testar push</button>
       </div>
       <div id="bloco-telegram" class="bloco-push" hidden>

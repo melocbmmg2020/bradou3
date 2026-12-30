@@ -84,6 +84,8 @@ class AlarmeService : Service() {
   private var volumeAnterior: Int? = null
   private var wakeLock: PowerManager.WakeLock? = null
   private var tocando = false
+  private var vozGravada: MediaPlayer? = null
+  @Volatile private var vozPronta = false
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -121,6 +123,7 @@ class AlarmeService : Service() {
     volumeNoMaximo()
     prepararSom()
     prepararVoz()
+    prepararVozGravada(dados)
     vibrar()
     prepararLanterna()
     principal.post(piscaLanterna)
@@ -233,9 +236,9 @@ class AlarmeService : Service() {
           t.setSpeechRate(0.95f)
           t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
-            override fun onDone(utteranceId: String?) { principal.postDelayed({ ciclo() }, 700) }
+            override fun onDone(utteranceId: String?) { principal.postDelayed({ depoisDaFala() }, 600) }
             @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) { principal.postDelayed({ ciclo() }, 700) }
+            override fun onError(utteranceId: String?) { principal.postDelayed({ depoisDaFala() }, 600) }
           })
           ttsPronto = true
         }
@@ -257,11 +260,51 @@ class AlarmeService : Service() {
       if (ttsPronto && t != null) {
         val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f) }
         val r = t.speak(d.textoFalado(), TextToSpeech.QUEUE_FLUSH, params, "bradou-${System.currentTimeMillis()}")
-        if (r != TextToSpeech.SUCCESS) principal.postDelayed({ ciclo() }, 500)
+        if (r != TextToSpeech.SUCCESS) principal.postDelayed({ depoisDaFala() }, 500)
       } else {
-        principal.postDelayed({ ciclo() }, 500)
+        principal.postDelayed({ depoisDaFala() }, 500)
       }
     }, 4200)
+  }
+
+  /** Depois da natureza falada: toca a mensagem de voz gravada (se houver) e volta aos bipes. */
+  private fun depoisDaFala() {
+    if (!tocando) return
+    val v = vozGravada
+    if (vozPronta && v != null) {
+      try {
+        v.setOnCompletionListener { principal.postDelayed({ ciclo() }, 700) }
+        v.seekTo(0)
+        v.start()
+        return
+      } catch (e: Exception) {
+        Log.w(TAG, "voz gravada: ${e.message}")
+      }
+    }
+    ciclo()
+  }
+
+  /** Baixa a mensagem de voz da central em segundo plano; enquanto não chega, o alarme segue normal. */
+  private fun prepararVozGravada(dados: DadosAlarme) {
+    if (dados.audioVoz.isBlank()) return
+    val ctx = applicationContext
+    Thread {
+      val arq = java.io.File(ctx.cacheDir, "voz-${dados.acionamentoId}.wav")
+      if (!arq.exists() && !Servidor.baixar(ctx, dados.audioVoz, arq)) return@Thread
+      principal.post {
+        if (!tocando || atual?.acionamentoId != dados.acionamentoId) return@post
+        try {
+          vozGravada = MediaPlayer().apply {
+            setAudioAttributes(atributosAlarme)
+            setDataSource(arq.path)
+            prepare()
+          }
+          vozPronta = true
+        } catch (e: Exception) {
+          Log.w(TAG, "voz gravada: ${e.message}")
+        }
+      }
+    }.start()
   }
 
   // ------------------------------------------------------------------ vibração
@@ -324,6 +367,10 @@ class AlarmeService : Service() {
     lanterna(false)
     try { player?.stop(); player?.release() } catch (e: Exception) { /* ignora */ }
     player = null
+    vozPronta = false
+    try { vozGravada?.stop(); vozGravada?.release() } catch (e: Exception) { /* ignora */ }
+    vozGravada = null
+    try { cacheDir.listFiles { f -> f.name.startsWith("voz-") }?.forEach { it.delete() } } catch (e: Exception) { /* ignora */ }
     try { tts?.stop(); tts?.shutdown() } catch (e: Exception) { /* ignora */ }
     tts = null
     ttsPronto = false

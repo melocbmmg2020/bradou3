@@ -2,7 +2,7 @@
   "expo": {
     "name": "Bradou",
     "slug": "bradou-5bbm",
-    "version": "3.1.0",
+    "version": "3.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icone.png",
     "primaryColor": "#F47920",
@@ -29,7 +29,7 @@
     },
     "android": {
       "package": "br.mg.cbmmg.bbm5.bradou",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icone-adaptativo.png",
         "backgroundColor": "#F47920"
@@ -114,6 +114,13 @@
           }
         }
       }
+    },
+    "runtimeVersion": "bradou-nativo-2",
+    "updates": {
+      "url": "https://desktop-vlbgjik.tail84783f.ts.net/api/atualizacao/manifest",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

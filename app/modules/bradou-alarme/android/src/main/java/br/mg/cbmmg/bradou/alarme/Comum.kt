@@ -21,6 +21,8 @@ data class DadosAlarme(
   /** Localização da ocorrência (links prontos do servidor); vazio se a central não informou. */
   val mapa: String = "",
   val waze: String = "",
+  /** Mensagem de voz gravada na central (link relativo ao servidor); vazio se não houver. */
+  val audioVoz: String = "",
 ) {
   /** Texto lido em voz alta. Siglas como "ABT" são soletradas: "A B T". */
   fun textoFalado(): String {
@@ -34,7 +36,7 @@ data class DadosAlarme(
   fun paraJson(): String = JSONObject()
     .put("acionamentoId", acionamentoId).put("guarnicao", guarnicao).put("viatura", viatura)
     .put("natureza", natureza).put("endereco", endereco).put("mensagem", mensagem)
-    .put("obs", obs).put("teste", teste).put("mapa", mapa).put("waze", waze).toString()
+    .put("obs", obs).put("teste", teste).put("mapa", mapa).put("waze", waze).put("audioVoz", audioVoz).toString()
 
   companion object {
     fun deJson(j: JSONObject): DadosAlarme? {
@@ -51,6 +53,7 @@ data class DadosAlarme(
         teste = j.optBoolean("teste", false),
         mapa = j.optString("mapa"),
         waze = j.optString("waze"),
+        audioVoz = j.optString("audioVoz"),
       )
     }
 
@@ -94,6 +97,26 @@ object Preferencias {
 
 /** Chamadas HTTP simples ao servidor do Bradou (sem bibliotecas extras). */
 object Servidor {
+  /** Baixa um arquivo do servidor (ex.: a mensagem de voz) para o cache. */
+  fun baixar(ctx: Context, caminho: String, destino: java.io.File): Boolean {
+    val base = Preferencias.servidor(ctx).trimEnd('/')
+    val url = if (caminho.startsWith("http")) caminho else base + caminho
+    if (!url.startsWith("http")) return false
+    var con: HttpURLConnection? = null
+    return try {
+      con = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 10000; readTimeout = 20000 }
+      if (con.responseCode !in 200..299) return false
+      val tmp = java.io.File(destino.path + ".tmp")
+      con.inputStream.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+      tmp.renameTo(destino)
+    } catch (e: Exception) {
+      Log.w(TAG, "falha ao baixar $caminho: ${e.message}")
+      false
+    } finally {
+      con?.disconnect()
+    }
+  }
+
   fun aPostos(ctx: Context, acionamentoId: String): Boolean =
     chamar(ctx, "POST", "/api/acionamentos/$acionamentoId/ciencia") != null
 

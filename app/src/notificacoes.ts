@@ -3,6 +3,7 @@ import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { chamar } from './api';
+import { versaoDoApp } from './atualizacao';
 import { cores } from './tema';
 
 export const CANAL_ACIONAMENTO = 'acionamento';
@@ -75,6 +76,6 @@ export async function registrarPush(): Promise<string | null> {
   if (!(await pedirPermissaoNotificacoes())) return null;
   const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
   const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
-  await chamar('POST', '/api/push-token', { token, plataforma: Platform.OS });
+  await chamar('POST', '/api/push-token', { token, plataforma: Platform.OS, ...versaoDoApp() });
   return token;
 }

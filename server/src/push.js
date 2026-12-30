@@ -37,6 +37,8 @@ function montarAlarme(militar, ac, oc, tentativa, audio) {
       mapa: oc.local?.maps || '',
       waze: oc.local?.waze || '',
       localTexto: oc.local?.texto || '',
+      // mensagem de voz gravada na central (link relativo ao servidor)
+      audioVoz: oc.voz?.url || '',
       audio: audio || null,
       critico,
       ocorrenciaId: oc.id,

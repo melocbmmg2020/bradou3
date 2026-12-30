@@ -14,6 +14,7 @@ const STATUS = Object.freeze({ ACIONADA: 'ACIONADA', A_POSTOS: 'A_POSTOS', ENCER
 const ROTULOS = Object.freeze({ ACIONADA: 'Acionada', A_POSTOS: 'Todos a postos', ENCERRADA: 'Encerrada' });
 
 const { montarLocal } = require('./local');
+const { Gravacoes } = require('./gravacao');
 
 const CONFIG_PADRAO = Object.freeze({
   realarmeSeg: 40, // reenvia o alarme a quem não deu A POSTOS
@@ -81,6 +82,7 @@ class Servico extends EventEmitter {
     this.buscarRecibos = opcoes.buscarRecibos || ((ids) => push.buscarRecibos(ids));
     this.esperaRecibo = opcoes.esperaRecibo ?? 8000;
     this.urlAudio = opcoes.urlAudio || (() => null); // áudio falado (iPhone com conta paga)
+    this.gravacoes = opcoes.gravacoes || new Gravacoes(store);
     this.contatos = new Map(); // militarId -> { ts, app, versao, expiraEm, avisadoSemConexao }
     this.setMaxListeners(0);
   }
@@ -153,7 +155,7 @@ class Servico extends EventEmitter {
    * Aciona uma ou mais viaturas. A guarnição de cada viatura é copiada no
    * momento do acionamento (mudanças depois não afetam o chamado).
    */
-  acionar({ natureza, mensagem, local, localResolvido, viaturaIds }, autor) {
+  acionar({ natureza, mensagem, local, localResolvido, audioVoz, viaturaIds, membrosPorViatura }, autor) {
     const s = this.store;
     natureza = String(natureza || '').trim();
     if (!natureza) throw erro(400, 'Informe a natureza da ocorrência');
@@ -168,6 +170,15 @@ class Servico extends EventEmitter {
     }
     const vazias = viaturas.filter((v) => !(v.membros || []).length);
     if (vazias.length) throw erro(400, `Viatura sem militares: ${vazias.map((v) => v.prefixo).join(', ')}`);
+    // acionar só alguns militares da viatura (ex.: tirar a hora na sentinela)
+    const escolhidos = new Map();
+    for (const v of viaturas) {
+      const lista = membrosPorViatura?.[v.id];
+      if (!Array.isArray(lista) || !lista.length) continue;
+      const sub = [...new Set(lista)].filter((id) => v.membros.includes(id));
+      if (!sub.length) throw erro(400, `Nenhum dos militares escolhidos está na ${v.prefixo}`);
+      if (sub.length < new Set(v.membros).size) escolhidos.set(v.id, sub);
+    }
 
     const agora = this.agora();
     const oc = {
@@ -182,6 +193,8 @@ class Servico extends EventEmitter {
     };
     // app antigo (sem os botões de mapa) ainda fala e mostra o endereço: se só a
     // localização foi preenchida, ela vira o complemento falado
+    // mensagem de voz gravada na central (app antigo ignora e fica só com a voz sintética)
+    if (audioVoz) oc.voz = this.gravacoes.salvar(oc.id, audioVoz);
     if (!oc.mensagem && oc.local && !oc.local.lat && !/^https?:/i.test(oc.local.texto)) oc.mensagem = oc.local.texto.slice(0, 500);
     s.db.ocorrencias.push(oc);
 
@@ -192,7 +205,8 @@ class Servico extends EventEmitter {
         viaturaId: v.id,
         guarnicaoNome: v.prefixo, // nome do campo mantido p/ compatibilidade com os apps
         viatura: v.descricao || '',
-        membros: [...new Set(v.membros)],
+        membros: escolhidos.get(v.id) || [...new Set(v.membros)],
+        parcial: escolhidos.has(v.id) || undefined,
         ciencias: {},
         status: STATUS.ACIONADA,
         tempos: { acionadaEm: agora },
@@ -324,6 +338,10 @@ class Servico extends EventEmitter {
   tick() {
     const cfg = this.config();
     const agora = this.agora();
+    if (!this.ultimaLimpeza || agora - this.ultimaLimpeza > 864e5) {
+      this.ultimaLimpeza = agora;
+      this.gravacoes.limpar(30); // gravações de voz de chamados com mais de 30 dias
+    }
     for (const ac of this.store.acionamentosAtivos()) {
       if (agora - ac.tempos.acionadaEm > cfg.encerrarAposMin * 60000) {
         this.encerrar(ac.id, null);
@@ -681,7 +699,7 @@ class Servico extends EventEmitter {
       rotulo: ROTULOS[ac.status],
       tempos: ac.tempos,
       encerradoEm: ac.encerradoEm || null,
-      ocorrencia: oc ? { id: oc.id, numero: oc.numero, natureza: oc.natureza, mensagem: oc.mensagem, endereco: '', local: oc.local || null, criadoPorNome: oc.criadoPorNome, criadoEm: oc.criadoEm } : null,
+      ocorrencia: oc ? { id: oc.id, numero: oc.numero, natureza: oc.natureza, mensagem: oc.mensagem, endereco: '', local: oc.local || null, voz: oc.voz || null, criadoPorNome: oc.criadoPorNome, criadoEm: oc.criadoEm } : null,
       aPostos: { n, total: ac.membros.length },
       membrosDetalhe,
       alertas,

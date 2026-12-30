@@ -1,0 +1,43 @@
+# Gera a ATUALIZAÇÃO REMOTA do app (arquivo .bradou, poucos MB), sem APK novo.
+# Actions → "Atualização do app (remota)" → Run workflow → baixe o .bradou em
+# Releases e envie na central: ACESSOS → Ajustes → Atualização do app.
+# Só serve para mudanças nas telas do app. Mudanças no alarme nativo (tela
+# bloqueada, lanterna, som) exigem APK novo e trocar o "runtimeVersion".
+name: Atualização do app (remota)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pacote:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Exportar o app (Android)
+        run: npx expo export --platform android --output-dir dist-atualizacao
+      - name: Empacotar
+        run: |
+          npx expo config --json --type public > dist-atualizacao/expoConfig.json
+          V=$(node -p "require('./app.json').expo.version")
+          node scripts/empacotar-atualizacao.js dist-atualizacao dist-atualizacao/expoConfig.json "bradou-atualizacao-$V-${{ github.run_number }}.bradou"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bradou-atualizacao
+          path: app/*.bradou
+      - name: Publicar para download direto (Releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./app.json').expo.version")
+          gh release create "atualizacao-$V-${{ github.run_number }}" *.bradou --title "Atualização do app $V (nº ${{ github.run_number }})" --notes "Envie este arquivo .bradou na central: ACESSOS → Ajustes → Atualização do app. Os celulares Android com o app 3.2 ou mais novo baixam sozinhos ao abrir o app." --latest=false

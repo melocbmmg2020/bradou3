@@ -34,6 +34,7 @@ class Telegram {
     this.servico = servico;
     this.log = opcoes.log || console;
     this.chamarHttp = opcoes.chamarHttp || chamarHttp;
+    this.enviarArquivoHttp = opcoes.enviarArquivoHttp || enviarArquivoHttp;
     this.offset = 0;
     this.rodando = false;
     this.geracao = 0;
@@ -273,6 +274,13 @@ class Telegram {
       const chave = `${oc.id}:${m.id}`;
       const lista = this.mensagens.get(chave) || [];
       lista.push({ chat_id: r.chat.id, message_id: r.message_id, local: oc.local || null });
+      // mensagem de voz gravada na central: vai como arquivo, só no 1º aviso
+      if (oc.voz && tentativa <= 1) {
+        const wav = this.servico.gravacoes?.obter(oc.id);
+        if (wav) {
+          await this.enviarArquivoHttp(this.cfg.token, 'sendDocument', { chat_id: m.telegramChatId, caption: `🎙️ Mensagem de voz da central — ${ac.guarnicaoNome}` }, 'document', wav, 'mensagem-de-voz.wav', 'audio/wav').catch((e) => this.log.warn?.('[telegram] voz:', e.message));
+        }
+      }
       this.mensagens.set(chave, lista);
       Object.assign(reg, { ok: true });
     } catch (e) {
@@ -335,3 +343,14 @@ async function chamarHttp(token, metodo, corpo) {
 }
 
 module.exports = { Telegram };
+
+/** Envia um arquivo (multipart) — usado para a mensagem de voz gravada. */
+async function enviarArquivoHttp(token, metodo, campos, nomeCampo, buf, nomeArquivo, tipo) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(campos)) form.append(k, String(v));
+  form.append(nomeCampo, new Blob([buf], { type: tipo }), nomeArquivo);
+  const r = await fetch(`https://api.telegram.org/bot${token}/${metodo}`, { method: 'POST', body: form, signal: AbortSignal.timeout(30000) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.description || 'falha no Telegram');
+  return j.result;
+}

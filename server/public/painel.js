@@ -23,6 +23,7 @@ let fonte = null; // EventSource
 let alertasConhecidos = new Set();
 const marcadas = new Set(); // viaturas marcadas para acionar
 const unidadesAbertas = new Set(); // unidades abertas na aba ACIONAR
+const soMembros = new Map(); // viaturaId -> Set(militarIds): acionar só alguns militares da viatura
 const selecionadosMil = new Set(); // militares marcados para transferir (administrador geral)
 const ROTULOS_PAPEL = { militar: 'Militar', sentinela: 'Sentinela', cbu: 'CBU / Sub-CBU', cobom: 'COBOM', admin: 'Administrador geral' };
 const perm = () => estado?.eu?.permissoes || {};
@@ -146,6 +147,8 @@ function ligarEventos() {
     }
     const toda = e.target.closest('[data-toda-unidade]');
     if (toda) return acionarUnidade(toda.dataset.todaUnidade);
+    const esc = e.target.closest('[data-escolher]');
+    if (esc) return escolherMilitaresVtr(esc.dataset.escolher);
     const c = e.target.closest('.vtr');
     if (!c || c.classList.contains('vazia')) return;
     const id = c.dataset.id;
@@ -255,6 +258,9 @@ function ligarEventos() {
   $('#baixar-csv').addEventListener('click', baixarCsv);
   $('#atualizar-acessos').addEventListener('click', carregarAcessos);
   $('#form-config').addEventListener('submit', salvarConfig);
+  $('#form-atualizacao-app').addEventListener('submit', enviarAtualizacaoApp);
+  $('#gravar-voz').addEventListener('click', alternarGravacao);
+  $('#apagar-voz').addEventListener('click', () => limparGravacao());
   // Bradou Central (PC): leitura da janela do CAD com F9
   if (window.bradouCentral?.lerCad) {
     $('#ler-cad').hidden = false;
@@ -314,13 +320,15 @@ function renderizar() {
   if (eu.papel === 'admin' && !$('#form-config').dataset.carregado) {
     for (const [k, v] of Object.entries(estado.config)) if ($('#form-config').elements[k]) $('#form-config').elements[k].value = v;
     $('#form-config').dataset.carregado = '1';
+    mostrarAtualizacoesApp();
     if (estado.config.telegramUsuario) $('#ok-telegram').textContent = `✅ Robô @${estado.config.telegramUsuario} ativo.`;
   }
 }
 
 function resumoGu(v) {
   if (!v.membros.length) return '<i>sem militares</i>';
-  return v.membros.map((id) => h(nomeMil(militarPorId(id)))).join(', ');
+  const ids = soMembros.has(v.id) ? v.membros.filter((id) => soMembros.get(v.id).has(id)) : v.membros;
+  return ids.map((id) => h(nomeMil(militarPorId(id)))).join(', ');
 }
 
 /** Viaturas agrupadas por unidade/fração, na ordem cadastrada; as sem unidade no fim. */
@@ -339,12 +347,14 @@ const nomeUnidade = (v) => (estado.unidades || []).find((u) => u.id === v.unidad
 function cartaoVtr(v, emChamado) {
   return `<div class="vtr ${marcadas.has(v.id) ? 'marcada' : ''} ${v.membros.length ? '' : 'vazia'} ${emChamado.has(v.id) ? 'em-chamado' : ''}" data-id="${v.id}" role="checkbox" aria-checked="${marcadas.has(v.id)}" tabindex="0">
         <div class="prefixo">${h(v.prefixo)}</div><div class="desc">${h(v.descricao)}</div>
-        <div class="gu">${v.membros.length} · ${resumoGu(v)}</div></div>`;
+        <div class="gu">${soMembros.has(v.id) ? `👤 só ${soMembros.get(v.id).size} de ${v.membros.length}: ` : `${v.membros.length} · `}${resumoGu(v)}</div>
+        ${v.membros.length ? `<button type="button" class="escolher-mil" data-escolher="${v.id}" title="Acionar só alguns militares desta viatura">👤</button>` : ''}</div>`;
 }
 
 function renderizarEscolhaVtr() {
   const emChamado = new Set(estado.ativos.map((a) => a.viaturaId));
   for (const id of [...marcadas]) if (!estado.viaturas.some((v) => v.id === id && v.membros.length && v.podeAcionar)) marcadas.delete(id);
+  for (const id of [...soMembros.keys()]) if (!marcadas.has(id)) soMembros.delete(id);
   const grupos = gruposPorUnidade(false, true);
   if (perm().semLotacao) {
     $('#escolha-vtr').innerHTML = '<p class="vazio">Sua lotação (unidade) ainda não foi definida. Peça ao administrador geral para definir em MILITARES.</p>';
@@ -379,9 +389,9 @@ function renderizarEscolhaVtr() {
 
 function atualizarBotaoAcionar() {
   const n = marcadas.size;
-  const pessoas = estado ? estado.viaturas.filter((v) => marcadas.has(v.id)).reduce((s, v) => s + v.membros.length, 0) : 0;
+  const pessoas = estado ? estado.viaturas.filter((v) => marcadas.has(v.id)).reduce((s, v) => s + (soMembros.get(v.id)?.size || v.membros.length), 0) : 0;
   $('#btn-acionar').disabled = !n || !$('#natureza').value.trim();
-  $('#btn-acionar').textContent = n ? `🚨 ACIONAR ${n} VIATURA${n > 1 ? 'S' : ''} (${pessoas} militares)` : '🚨 ACIONAR';
+  $('#btn-acionar').textContent = n ? `🚨 ACIONAR ${n} VIATURA${n > 1 ? 'S' : ''} (${pessoas} militar${pessoas === 1 ? '' : 'es'})` : '🚨 ACIONAR';
 }
 
 function agruparChamados(lista) {
@@ -418,6 +428,7 @@ function htmlChamado(g, ativo) {
     <div class="cartao-topo"><div><div class="natureza">${h(oc.natureza)}</div>
       <div class="meta">${h(oc.mensagem || '')}</div>
       ${oc.local ? `<div class="meta local-chamado">🗺️ ${oc.local.maps ? `<a href="${h(oc.local.maps)}" target="_blank" rel="noopener">Google Maps</a>` : ''}${oc.local.maps && oc.local.waze ? ' · ' : ''}${oc.local.waze ? `<a href="${h(oc.local.waze)}" target="_blank" rel="noopener">Waze</a>` : ''}${/^https?:/i.test(oc.local.texto) ? '' : ` — ${h(oc.local.texto)}`}</div>` : ''}
+      ${oc.voz ? `<div class="meta">🎙️ Mensagem de voz (${Math.round(oc.voz.duracao)} s) <audio controls preload="none" src="${h(oc.voz.url)}" style="height:28px;vertical-align:middle"></audio></div>` : ''}
       <div class="meta">Nº ${h(oc.numero)} · ${dataHora(oc.criadoEm)} · por ${h(oc.criadoPorNome || 'central')}</div></div>
       ${ativo && g.acs.length > 1 ? `<button class="btn cinza pequeno" data-acao="encerrar-chamado" data-id="${g.acs.map((a) => a.id).join(',')}" type="button">Encerrar chamado</button>` : ''}
     </div>
@@ -535,10 +546,11 @@ function confirmarAcionamento(e) {
   const natureza = $('#natureza').value.trim();
   const mensagem = $('#form-acionar').elements.mensagem.value.trim();
   const local = $('#form-acionar').elements.local.value.trim();
+  if (gravando) return avisar('Pare a gravação da mensagem de voz antes de acionar.');
   const vts = estado.viaturas.filter((v) => marcadas.has(v.id));
   if (!natureza || !vts.length) return;
   const ocupadas = vts.filter((v) => estado.ativos.some((a) => a.viaturaId === v.id));
-  $('#resumo-acionar').innerHTML = `<div class="resumo-natureza">${h(natureza)}</div>${mensagem ? `<p>${h(mensagem)}</p>` : ''}${local ? `<p>🗺️ ${h(local.length > 80 ? local.slice(0, 77) + '…' : local)} <a href="${h(linkMapa(local))}" target="_blank" rel="noopener">conferir no mapa</a></p>` : ''}
+  $('#resumo-acionar').innerHTML = `<div class="resumo-natureza">${h(natureza)}</div>${mensagem ? `<p>${h(mensagem)}</p>` : ''}${local ? `<p>🗺️ ${h(local.length > 80 ? local.slice(0, 77) + '…' : local)} <a href="${h(linkMapa(local))}" target="_blank" rel="noopener">conferir no mapa</a></p>` : ''}${gravacaoVoz ? `<p>🎙️ Mensagem de voz gravada (${gravacaoVoz.duracao.toFixed(0)} s)</p>` : ''}
     ${gruposPorUnidade()
       .map((g) => ({ ...g, vts: g.vts.filter((v) => marcadas.has(v.id)) }))
       .filter((g) => g.vts.length)
@@ -547,6 +559,7 @@ function confirmarAcionamento(e) {
     ${ocupadas.length ? `<p class="erro">Atenção: ${ocupadas.map((v) => h(v.prefixo)).join(', ')} já ${ocupadas.length > 1 ? 'estão' : 'está'} em outro chamado.</p>` : ''}
     <p class="dica">O alarme toca no volume máximo, com a natureza falada, flash e tela piscando, até cada militar tocar em A POSTOS.</p>`;
   const dlg = $('#dlg-confirmar');
+  if (dlg.open) return; // duplo clique: não acionar duas vezes
   dlg.returnValue = '';
   dlg.showModal();
   dlg.addEventListener(
@@ -555,9 +568,11 @@ function confirmarAcionamento(e) {
       if (dlg.returnValue !== 'sim') return;
       $('#erro-acionar').textContent = '';
       try {
-        await api('POST', '/api/chamados', { natureza, mensagem, local, viaturaIds: vts.map((v) => v.id) });
+        await api('POST', '/api/chamados', { natureza, mensagem, local, audioVoz: gravacaoVoz?.base64, viaturaIds: vts.map((v) => v.id), membrosPorViatura: Object.fromEntries([...soMembros].filter(([id]) => marcadas.has(id)).map(([id, set]) => [id, [...set]])) });
         marcadas.clear();
+        soMembros.clear();
         $('#form-acionar').reset();
+        limparGravacao();
         renderizarEscolhaVtr();
         mostrarAba('andamento');
       } catch (err) {
@@ -668,6 +683,7 @@ function mostrarEstadoPush(m) {
   $('#bloco-telegram').hidden = !m;
   if (!m) return;
   $('#estado-push').textContent = textoPush(m);
+  $('#versao-app').textContent = m?.versaoApp ? `${m.versaoApp.versao}${m.versaoApp.atualizacao ? ` · atualização: ${/^\d{4}-/.test(m.versaoApp.atualizacao) ? dataHora(Date.parse(m.versaoApp.atualizacao)) : m.versaoApp.atualizacao}` : ''}` : 'ainda não informada (app antigo ou não abriu o app novo)';
   $('#testar-push').disabled = !m.temPush;
   $('#estado-telegram').textContent = textoTelegram(m);
   $('#testar-telegram').hidden = $('#desligar-telegram').hidden = !m.temTelegram;
@@ -1218,3 +1234,166 @@ window.bradouCad = function (r) {
   faixa.innerHTML = `✅ Lido do CAD${d.responsabilidade ? ` (responsabilidade ${h(d.responsabilidade)})` : ''}. Confira a natureza e o endereço, marque as viaturas e aperte ACIONAR.<details><summary>texto lido</summary><pre>${h(r.texto || '')}</pre></details>`;
   $('#natureza').focus();
 };
+
+// ------------------------------------------------------------------ mensagem de voz (microfone do PC)
+let gravando = null; // { rec, stream, partes, inicio, relogio }
+let gravacaoVoz = null; // { base64, duracao, url }
+const MAX_VOZ_SEG = 60;
+
+async function alternarGravacao() {
+  if (gravando) return pararGravacao();
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return avisar('Este navegador não grava áudio. Use o Bradou Central no PC ou o Chrome/Edge.');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch (e) {
+    return avisar('Não consegui usar o microfone. Confira se há um microfone ligado e se o Windows permite o acesso (Configurações → Privacidade → Microfone).');
+  }
+  limparGravacao();
+  const rec = new MediaRecorder(stream);
+  gravando = { rec, stream, partes: [], inicio: Date.now() };
+  rec.ondataavailable = (e) => e.data.size && gravando?.partes.push(e.data);
+  rec.onstop = () => finalizarGravacao();
+  rec.start(250);
+  $('#gravar-voz').textContent = '⏹ Parar';
+  gravando.relogio = setInterval(() => {
+    const s = (Date.now() - gravando.inicio) / 1000;
+    $('#estado-voz').textContent = `🔴 gravando… ${s.toFixed(0)} s (máx. ${MAX_VOZ_SEG} s)`;
+    if (s >= MAX_VOZ_SEG) pararGravacao();
+  }, 250);
+}
+
+function pararGravacao() {
+  if (!gravando) return;
+  clearInterval(gravando.relogio);
+  try { gravando.rec.stop(); } catch { finalizarGravacao(); }
+}
+
+async function finalizarGravacao() {
+  const g = gravando;
+  gravando = null;
+  if (!g) return;
+  g.stream.getTracks().forEach((t) => t.stop());
+  $('#gravar-voz').textContent = '🎙️ Gravar de novo';
+  $('#estado-voz').textContent = 'preparando o áudio…';
+  try {
+    const { wav, duracao } = await paraWav16k(new Blob(g.partes, { type: g.rec.mimeType || 'audio/webm' }));
+    if (duracao < 0.5) throw new Error('Gravação curta demais.');
+    const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+    gravacaoVoz = { base64: base64DeBytes(new Uint8Array(wav)), duracao, url };
+    $('#ouvir-voz').src = url;
+    $('#ouvir-voz').hidden = false;
+    $('#apagar-voz').hidden = false;
+    $('#estado-voz').textContent = `✅ gravada (${duracao.toFixed(0)} s). Ouça antes de acionar, se quiser.`;
+  } catch (e) {
+    limparGravacao();
+    $('#estado-voz').textContent = `Não deu certo: ${e.message}`;
+  }
+}
+
+function limparGravacao() {
+  if (gravacaoVoz?.url) URL.revokeObjectURL(gravacaoVoz.url);
+  gravacaoVoz = null;
+  const a = $('#ouvir-voz');
+  if (!a) return;
+  a.pause?.();
+  a.removeAttribute('src');
+  a.hidden = true;
+  $('#apagar-voz').hidden = true;
+  if (!gravando) {
+    $('#estado-voz').textContent = '';
+    $('#gravar-voz').textContent = '🎙️ Gravar';
+  }
+}
+
+/** Converte a gravação do navegador em WAV mono 16 kHz, com volume normalizado (toca em qualquer Android). */
+async function paraWav16k(blob) {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
+  ctx.close();
+  const taxa = 16000;
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * taxa)), taxa);
+  const src = off.createBufferSource();
+  src.buffer = audio;
+  src.connect(off.destination);
+  src.start();
+  const d = (await off.startRendering()).getChannelData(0);
+  let pico = 0;
+  for (let i = 0; i < d.length; i++) pico = Math.max(pico, Math.abs(d[i]));
+  const ganho = pico > 0.001 ? Math.min(0.9 / pico, 8) : 1;
+  const wav = new ArrayBuffer(44 + d.length * 2);
+  const v = new DataView(wav);
+  const txt = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  txt(0, 'RIFF'); v.setUint32(4, 36 + d.length * 2, true); txt(8, 'WAVE'); txt(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, taxa, true);
+  v.setUint32(28, taxa * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); txt(36, 'data'); v.setUint32(40, d.length * 2, true);
+  for (let i = 0; i < d.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, d[i] * ganho)) * 0x7fff, true);
+  return { wav, duracao: d.length / taxa };
+}
+
+function base64DeBytes(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+// ------------------------------------------------------------------ atualização remota do app
+async function mostrarAtualizacoesApp() {
+  try {
+    const l = await api('GET', '/api/admin/atualizacao-app');
+    $('#estado-atualizacao-app').innerHTML = l.length
+      ? l.map((u) => `Instalada: versão ${h(u.versao)} (gerada em ${h(dataHora(Date.parse(u.criadoEm)))}, enviada por ${h(u.enviadoPor)} em ${h(dataHora(u.enviadoEm))}). Os celulares baixam ao abrir o app.`).join('<br>')
+      : 'Nenhuma atualização enviada ainda.';
+  } catch (e) {
+    $('#estado-atualizacao-app').textContent = e.message;
+  }
+}
+
+async function enviarAtualizacaoApp(e) {
+  e.preventDefault();
+  const arq = e.target.elements.arquivo.files[0];
+  if (!arq) return avisar('Escolha o arquivo .bradou baixado do GitHub.');
+  if (!(await perguntar(`Enviar a atualização "${arq.name}" para todos os celulares Android? Eles vão baixar na próxima vez que abrirem o app.`))) return;
+  $('#estado-atualizacao-app').textContent = 'Enviando…';
+  try {
+    const r = await api('POST', '/api/admin/atualizacao-app', { arquivo: base64DeBytes(new Uint8Array(await arq.arrayBuffer())) });
+    e.target.reset();
+    await mostrarAtualizacoesApp();
+    avisar(`Atualização ${r.versao} instalada no servidor. Os celulares com o app novo vão atualizar sozinhos ao abrir o app.`);
+  } catch (err) {
+    $('#estado-atualizacao-app').textContent = err.message;
+  }
+}
+
+// ------------------------------------------------------------------ acionar só alguns militares da viatura
+function escolherMilitaresVtr(vid) {
+  const v = estado.viaturas.find((x) => x.id === vid);
+  if (!v) return;
+  const atuais = soMembros.get(vid);
+  $('#titulo-militares-vtr').textContent = `${v.prefixo}: acionar só alguns militares`;
+  $('#lista-militares-vtr').innerHTML = v.membros
+    .map((id) => `<label class="linha"><input type="checkbox" value="${id}"${atuais?.has(id) ? 'checked' : ''} /> ${h(nomeMil(militarPorId(id)))}</label>`)
+    .join('');
+  const dlg = $('#dlg-militares-vtr');
+  if (dlg.open) return;
+  dlg.returnValue = '';
+  dlg.showModal();
+  dlg.addEventListener(
+    'close',
+    () => {
+      if (dlg.returnValue === 'todos') {
+        soMembros.delete(vid);
+        marcadas.add(vid);
+      } else if (dlg.returnValue === 'sim') {
+        const ids = $$('#lista-militares-vtr input:checked').map((x) => x.value);
+        if (!ids.length) return avisar('Marque pelo menos um militar.');
+        if (ids.length === v.membros.length) soMembros.delete(vid);
+        else soMembros.set(vid, new Set(ids));
+        marcadas.add(vid);
+        if (!$('#natureza').value.trim()) $('#natureza').focus();
+      }
+      renderizarEscolhaVtr();
+    },
+    { once: true },
+  );
+}

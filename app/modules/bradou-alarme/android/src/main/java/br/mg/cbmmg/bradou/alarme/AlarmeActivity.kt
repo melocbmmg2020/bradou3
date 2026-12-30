@@ -152,7 +152,7 @@ class AlarmeActivity : Activity() {
     titulo.text = if (d.teste) "TESTE DE ALARME" else "ACIONAMENTO"
     guarnicao.text = if (d.viatura.isNotBlank()) "${d.guarnicao} · ${d.viatura}" else d.guarnicao
     natureza.text = d.natureza
-    detalhes.text = listOf(d.endereco, if (d.mensagem.isNotBlank()) "🔊 ${d.mensagem}" else "", d.obs).filter { it.isNotBlank() }.joinToString("\n")
+    detalhes.text = listOf(d.endereco, if (d.mensagem.isNotBlank()) "🔊 ${d.mensagem}" else "", if (d.audioVoz.isNotBlank()) "🎙️ Mensagem de voz da central" else "", d.obs).filter { it.isNotBlank() }.joinToString("\n")
     if (d.teste) equipe.text = "Teste: confira som, voz, vibração, lanterna e esta tela."
     montarMapa(d)
   }

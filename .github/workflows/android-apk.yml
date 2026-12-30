@@ -12,6 +12,9 @@ on:
   push:
     tags: ['v*']
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -57,3 +60,10 @@ jobs:
         with:
           name: bradou-android
           path: app/bradou.apk
+      - name: Publicar para download direto (Releases)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./app.json').expo.version")
+          cp bradou.apk "Bradou-$V.apk"
+          gh release create "app-v$V-${{ github.run_number }}" "Bradou-$V.apk" --title "App Bradou $V (Android)" --notes "Baixe o arquivo .apk no celular e instale por cima do app antigo (os dados e o login continuam)." --latest=false

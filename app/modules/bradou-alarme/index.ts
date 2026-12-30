@@ -27,6 +27,9 @@ export type DadosAlarme = {
   mensagem?: string;
   obs?: string;
   teste?: boolean;
+  mapa?: string;
+  waze?: string;
+  audioVoz?: string;
 };
 
 /** true no Android com o módulo nativo instalado (build EAS, não Expo Go). */
