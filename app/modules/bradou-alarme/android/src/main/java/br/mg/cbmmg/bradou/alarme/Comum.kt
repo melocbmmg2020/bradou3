@@ -18,6 +18,9 @@ data class DadosAlarme(
   val mensagem: String,
   val obs: String,
   val teste: Boolean,
+  /** Localização da ocorrência (links prontos do servidor); vazio se a central não informou. */
+  val mapa: String = "",
+  val waze: String = "",
 ) {
   /** Texto lido em voz alta. Siglas como "ABT" são soletradas: "A B T". */
   fun textoFalado(): String {
@@ -31,7 +34,7 @@ data class DadosAlarme(
   fun paraJson(): String = JSONObject()
     .put("acionamentoId", acionamentoId).put("guarnicao", guarnicao).put("viatura", viatura)
     .put("natureza", natureza).put("endereco", endereco).put("mensagem", mensagem)
-    .put("obs", obs).put("teste", teste).toString()
+    .put("obs", obs).put("teste", teste).put("mapa", mapa).put("waze", waze).toString()
 
   companion object {
     fun deJson(j: JSONObject): DadosAlarme? {
@@ -46,6 +49,8 @@ data class DadosAlarme(
         mensagem = j.optString("mensagem"),
         obs = j.optString("obs"),
         teste = j.optBoolean("teste", false),
+        mapa = j.optString("mapa"),
+        waze = j.optString("waze"),
       )
     }
 

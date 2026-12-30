@@ -33,6 +33,10 @@ function montarAlarme(militar, ac, oc, tentativa, audio) {
       endereco: '',
       mensagem: oc.mensagem || '',
       obs: '',
+      // localização da ocorrência: botões "Google Maps" e "Waze" na tela de alarme
+      mapa: oc.local?.maps || '',
+      waze: oc.local?.waze || '',
+      localTexto: oc.local?.texto || '',
       audio: audio || null,
       critico,
       ocorrenciaId: oc.id,

@@ -19,6 +19,15 @@ const TENTATIVAS_MAX = 5;
 const BLOQUEIO_MS = 15 * 60000;
 const CODIGO_VALIDADE_MS = 7 * 24 * 3600000;
 
+/** Botões que abrem a localização da ocorrência no Google Maps e no Waze. */
+function botoesMapa(local) {
+  const b = [];
+  if (local?.maps) b.push({ text: '🗺️ Google Maps', url: local.maps });
+  if (local?.waze) b.push({ text: '🚗 Waze', url: local.waze });
+  return b.length ? [b] : [];
+}
+const tecladoAlarme = (ac, oc) => [[{ text: '✅ A POSTOS', callback_data: `ap:${ac.id}` }], ...botoesMapa(oc.local)];
+
 class Telegram {
   constructor(store, servico, opcoes = {}) {
     this.store = store;
@@ -250,6 +259,7 @@ class Telegram {
       '',
       `🔥 ${oc.natureza}`,
       oc.mensagem ? `📍 ${oc.mensagem}` : null,
+      oc.local && !/^https?:/i.test(oc.local.texto) && oc.local.texto !== oc.mensagem ? `🗺️ ${oc.local.texto}` : null,
       '',
       'Toque em ✅ A POSTOS quando estiver indo para a viatura.',
     ].filter((x) => x !== null);
@@ -258,11 +268,11 @@ class Telegram {
       const r = await this.api('sendMessage', {
         chat_id: m.telegramChatId,
         text: linhas.join('\n'),
-        reply_markup: { inline_keyboard: [[{ text: '✅ A POSTOS', callback_data: `ap:${ac.id}` }]] },
+        reply_markup: { inline_keyboard: tecladoAlarme(ac, oc) },
       });
       const chave = `${oc.id}:${m.id}`;
       const lista = this.mensagens.get(chave) || [];
-      lista.push({ chat_id: r.chat.id, message_id: r.message_id });
+      lista.push({ chat_id: r.chat.id, message_id: r.message_id, local: oc.local || null });
       this.mensagens.set(chave, lista);
       Object.assign(reg, { ok: true });
     } catch (e) {
@@ -281,8 +291,9 @@ class Telegram {
     const lista = this.mensagens.get(chave);
     if (!lista || !this.ativo()) return;
     this.mensagens.delete(chave);
-    for (const x of lista) {
-      await this.api('editMessageReplyMarkup', { ...x, reply_markup: { inline_keyboard: [[{ text: '✅ A POSTOS registrado', callback_data: 'feito' }]] } }).catch(() => {});
+    for (const { local, ...x } of lista) {
+      x.local = local;
+      await this.api('editMessageReplyMarkup', { chat_id: x.chat_id, message_id: x.message_id, reply_markup: { inline_keyboard: [[{ text: '✅ A POSTOS registrado', callback_data: 'feito' }], ...botoesMapa(x.local)] } }).catch(() => {});
     }
   }
 

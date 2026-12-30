@@ -10,7 +10,8 @@
  *   em até 1 minuto.
  * - Modo "este PC é o servidor": roda o servidor do Bradou junto.
  */
-const { app, BrowserWindow, ipcMain, Menu, powerMonitor, utilityProcess, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, powerMonitor, utilityProcess, shell, globalShortcut } = require('electron');
+const { lerCad } = require('./cad-ocr');
 const path = require('node:path');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
@@ -137,7 +138,7 @@ function abrirPainel() {
     title: 'Bradou Central',
     icon: path.join(__dirname, 'icone.png'),
     backgroundColor: '#434A4F',
-    webPreferences: { contextIsolation: true, sandbox: true, autoplayPolicy: 'no-user-gesture-required', devTools: !app.isPackaged },
+    webPreferences: { preload: path.join(__dirname, 'preload-painel.js'), contextIsolation: true, sandbox: true, autoplayPolicy: 'no-user-gesture-required', devTools: !app.isPackaged },
   });
   painel.once('ready-to-show', () => {
     painel.maximize();
@@ -223,6 +224,35 @@ function abrirConfiguracao(primeira) {
     });
   });
 }
+
+// ---------------------------------------------------------------- CAD (F9)
+let lendoCad = false;
+async function lerCadParaPainel(origem) {
+  if (lendoCad || !painel) return { ok: false, erro: 'leitura em andamento' };
+  lendoCad = true;
+  try {
+    const r = await lerCad(app.getPath('temp'));
+    registrar(`leitura do CAD (${origem}): ${r.ok ? 'ok' : r.erro}`);
+    return r;
+  } finally {
+    lendoCad = false;
+  }
+}
+ipcMain.handle('cad:ler', () => lerCadParaPainel('botão'));
+
+function registrarF9() {
+  // F9 funciona com o CAD na frente: lê a janela e traz a central com os campos preenchidos
+  const ok = globalShortcut.register('F9', async () => {
+    const r = await lerCadParaPainel('F9');
+    if (!painel) return;
+    if (painel.isMinimized()) painel.restore();
+    painel.show();
+    painel.focus();
+    painel.webContents.executeJavaScript(`window.bradouCad && window.bradouCad(${JSON.stringify(r)})`).catch(() => {});
+  });
+  if (!ok) registrar('F9 já está em uso por outro programa: use o botão "Ler do CAD" na central');
+}
+app.on('will-quit', () => globalShortcut.unregisterAll());
 
 // ---------------------------------------------------------------- IPC
 ipcMain.handle('config:ler', () => {
@@ -348,6 +378,7 @@ app.whenReady().then(async () => {
   registrarInicioAutomatico();
   if (cfg.modo === 'local') iniciarServidorLocal();
   abrirPainel();
+  registrarF9();
 
   powerMonitor.on('shutdown', () => {
     desligandoPC = true; // Linux/macOS desligando

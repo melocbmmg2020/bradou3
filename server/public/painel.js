@@ -255,6 +255,26 @@ function ligarEventos() {
   $('#baixar-csv').addEventListener('click', baixarCsv);
   $('#atualizar-acessos').addEventListener('click', carregarAcessos);
   $('#form-config').addEventListener('submit', salvarConfig);
+  // Bradou Central (PC): leitura da janela do CAD com F9
+  if (window.bradouCentral?.lerCad) {
+    $('#ler-cad').hidden = false;
+    $('#ler-cad').addEventListener('click', async () => {
+      $('#faixa-cad').hidden = false;
+      $('#faixa-cad').className = 'faixa-cad';
+      $('#faixa-cad').textContent = 'Lendo a janela do CAD…';
+      window.bradouCad(await window.bradouCentral.lerCad());
+    });
+  }
+  $('#local-do-complemento').addEventListener('click', () => {
+    const f = $('#form-acionar').elements;
+    if (!f.mensagem.value.trim()) return avisar('Escreva o endereço no complemento primeiro.');
+    f.local.value = f.mensagem.value.trim();
+  });
+  $('#conferir-local').addEventListener('click', () => {
+    const l = linkMapa($('#form-acionar').elements.local.value);
+    if (!l) return avisar('Cole o link do Google Maps, as coordenadas ou digite o endereço.');
+    window.open(l, '_blank');
+  });
   $('#form-senha').addEventListener('submit', trocarSenha);
 }
 
@@ -397,6 +417,7 @@ function htmlChamado(g, ativo) {
   return `<article class="cartao ${todos ? 'ok' : alerta ? 'alerta' : ''}">
     <div class="cartao-topo"><div><div class="natureza">${h(oc.natureza)}</div>
       <div class="meta">${h(oc.mensagem || '')}</div>
+      ${oc.local ? `<div class="meta local-chamado">🗺️ ${oc.local.maps ? `<a href="${h(oc.local.maps)}" target="_blank" rel="noopener">Google Maps</a>` : ''}${oc.local.maps && oc.local.waze ? ' · ' : ''}${oc.local.waze ? `<a href="${h(oc.local.waze)}" target="_blank" rel="noopener">Waze</a>` : ''}${/^https?:/i.test(oc.local.texto) ? '' : ` — ${h(oc.local.texto)}`}</div>` : ''}
       <div class="meta">Nº ${h(oc.numero)} · ${dataHora(oc.criadoEm)} · por ${h(oc.criadoPorNome || 'central')}</div></div>
       ${ativo && g.acs.length > 1 ? `<button class="btn cinza pequeno" data-acao="encerrar-chamado" data-id="${g.acs.map((a) => a.id).join(',')}" type="button">Encerrar chamado</button>` : ''}
     </div>
@@ -513,10 +534,11 @@ function confirmarAcionamento(e) {
   e?.preventDefault();
   const natureza = $('#natureza').value.trim();
   const mensagem = $('#form-acionar').elements.mensagem.value.trim();
+  const local = $('#form-acionar').elements.local.value.trim();
   const vts = estado.viaturas.filter((v) => marcadas.has(v.id));
   if (!natureza || !vts.length) return;
   const ocupadas = vts.filter((v) => estado.ativos.some((a) => a.viaturaId === v.id));
-  $('#resumo-acionar').innerHTML = `<div class="resumo-natureza">${h(natureza)}</div>${mensagem ? `<p>${h(mensagem)}</p>` : ''}
+  $('#resumo-acionar').innerHTML = `<div class="resumo-natureza">${h(natureza)}</div>${mensagem ? `<p>${h(mensagem)}</p>` : ''}${local ? `<p>🗺️ ${h(local.length > 80 ? local.slice(0, 77) + '…' : local)} <a href="${h(linkMapa(local))}" target="_blank" rel="noopener">conferir no mapa</a></p>` : ''}
     ${gruposPorUnidade()
       .map((g) => ({ ...g, vts: g.vts.filter((v) => marcadas.has(v.id)) }))
       .filter((g) => g.vts.length)
@@ -533,7 +555,7 @@ function confirmarAcionamento(e) {
       if (dlg.returnValue !== 'sim') return;
       $('#erro-acionar').textContent = '';
       try {
-        await api('POST', '/api/chamados', { natureza, mensagem, viaturaIds: vts.map((v) => v.id) });
+        await api('POST', '/api/chamados', { natureza, mensagem, local, viaturaIds: vts.map((v) => v.id) });
         marcadas.clear();
         $('#form-acionar').reset();
         renderizarEscolhaVtr();
@@ -1149,3 +1171,50 @@ async function lotacaoPelasGuarnicoes() {
     avisar(err.message);
   }
 }
+
+// ------------------------------------------------------------------ localização da ocorrência
+/** Link para conferir no mapa antes de acionar (o servidor monta os links finais, com o Waze). */
+function linkMapa(texto) {
+  texto = String(texto || '').trim();
+  if (!texto) return '';
+  if (/^https?:\/\//i.test(texto)) return texto;
+  const m = texto.match(/^\s*(-?\d{1,3}\.\d{3,})\s*[,;\s]\s*(-?\d{1,3}\.\d{3,})\s*$/);
+  if (m) return `https://www.google.com/maps/search/?api=1&query=${m[1]},${m[2]}`;
+  const c = (estado?.config?.cidadePadrao || '').trim();
+  const nome = c.split(/[-,/]/)[0].trim().toLowerCase();
+  const busca = c && nome && !texto.toLowerCase().includes(nome) ? `${texto}, ${c}` : texto;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(busca)}`;
+}
+
+// ------------------------------------------------------------------ leitura do CAD (F9 no Bradou Central)
+/** Chamado pelo Bradou Central com o texto que o Windows leu da janela do CAD. */
+window.bradouCad = function (r) {
+  const faixa = $('#faixa-cad');
+  faixa.hidden = false;
+  if (!r?.ok) {
+    faixa.className = 'faixa-cad erro';
+    faixa.textContent = `Não consegui ler o CAD: ${r?.erro || 'erro desconhecido'}`;
+    return;
+  }
+  const d = window.BradouCad?.lerTextoCad(r.texto);
+  if (!d) {
+    faixa.className = 'faixa-cad erro';
+    faixa.innerHTML = `Não achei a ocorrência na janela do CAD. Clique na viatura empenhada (bolinha amarela) para abrir a localização e a natureza, e aperte F9 de novo.<details><summary>texto lido</summary><pre>${h(r.texto || '')}</pre></details>`;
+    return;
+  }
+  mostrarAba('acionar');
+  const f = $('#form-acionar').elements;
+  if (d.natureza) $('#natureza').value = d.natureza;
+  f.mensagem.value = d.falado;
+  f.local.value = d.mapa;
+  // abre a unidade da responsabilidade (ex.: ".../6PEL/OESTE" → Pelotão Oeste)
+  const resp = (d.responsabilidade || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  for (const u of estado.unidades || []) {
+    const chave = u.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/^PELOTAO\s+/, '');
+    if (resp && chave.length > 3 && resp.includes(chave)) unidadesAbertas.add(u.id);
+  }
+  renderizarEscolhaVtr();
+  faixa.className = 'faixa-cad ok';
+  faixa.innerHTML = `✅ Lido do CAD${d.responsabilidade ? ` (responsabilidade ${h(d.responsabilidade)})` : ''}. Confira a natureza e o endereço, marque as viaturas e aperte ACIONAR.<details><summary>texto lido</summary><pre>${h(r.texto || '')}</pre></details>`;
+  $('#natureza').focus();
+};

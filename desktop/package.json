@@ -1,7 +1,7 @@
 {
   "name": "bradou-central",
   "productName": "Bradou Central",
-  "version": "3.2.1",
+  "version": "3.3.0",
   "description": "Central de acionamento SOU/COBOM — 5º BBM / CBMMG",
   "main": "main.js",
   "private": true,
@@ -17,7 +17,7 @@
   "build": {
     "appId": "br.mg.cbmmg.bbm5.bradou.central",
     "productName": "Bradou Central",
-    "files": ["main.js", "preload.js", "telas/**", "icone.png"],
+    "files": ["main.js", "preload.js", "preload-painel.js", "cad-ocr.js", "telas/**", "icone.png"],
     "extraResources": [
       { "from": "../server", "to": "servidor", "filter": ["src/**", "public/**", "assets/**", "package.json", "!public/vendor/**"] },
       { "from": "../server/node_modules/pdfjs-dist", "to": "servidor/node_modules/pdfjs-dist", "filter": ["package.json", "legacy/build/pdf.mjs", "legacy/build/pdf.worker.mjs", "standard_fonts/**", "cmaps/**", "LICENSE"] }

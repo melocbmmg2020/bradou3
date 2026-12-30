@@ -1,7 +1,9 @@
 package br.mg.cbmmg.bradou.alarme
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -35,6 +37,9 @@ class AlarmeActivity : Activity() {
   private lateinit var natureza: TextView
   private lateinit var detalhes: TextView
   private lateinit var equipe: TextView
+  private lateinit var botao: Button
+  private lateinit var linhaMapa: LinearLayout
+  private var aPostosDado = false
   private var claro = false
   private var ultimaConsulta = 0L
 
@@ -78,6 +83,9 @@ class AlarmeActivity : Activity() {
     detalhes = texto(17f).apply { gravity = Gravity.START; setPadding(0, dp(6), 0, 0) }
     caixa.addView(natureza)
     caixa.addView(detalhes)
+    // botões da localização da ocorrência (só aparecem se a central informou)
+    linhaMapa = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; visibility = android.view.View.GONE }
+    caixa.addView(linhaMapa, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
 
     equipe = texto(16f).apply {
       gravity = Gravity.START
@@ -87,7 +95,7 @@ class AlarmeActivity : Activity() {
     }
     val rolagem = ScrollView(this).apply { addView(equipe) }
 
-    val botao = Button(this).apply {
+    botao = Button(this).apply {
       text = "A POSTOS"
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f)
       typeface = Typeface.DEFAULT_BOLD
@@ -96,8 +104,19 @@ class AlarmeActivity : Activity() {
       background = GradientDrawable().apply { setColor(VERDE); cornerRadius = dp(10).toFloat(); setStroke(dp(4), Color.WHITE) }
       setPadding(0, dp(24), 0, dp(24))
       setOnClickListener {
+        if (aPostosDado) { finish(); return@setOnClickListener }
+        val tinhaMapa = AlarmeService.atual?.let { it.mapa.isNotBlank() || it.waze.isNotBlank() } == true
         startService(Intent(this@AlarmeActivity, AlarmeService::class.java).setAction(AlarmeService.ACAO_APOSTOS))
-        finish()
+        if (!tinhaMapa) { finish(); return@setOnClickListener }
+        // com localização: fica na tela (sem piscar) para o militar abrir o Maps/Waze
+        aPostosDado = true
+        h.removeCallbacksAndMessages(null)
+        raiz.setBackgroundColor(VERDE)
+        titulo.setTextColor(Color.WHITE); guarnicao.setTextColor(Color.WHITE)
+        titulo.text = "A POSTOS REGISTRADO"
+        text = "FECHAR"
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+        background = GradientDrawable().apply { setColor(CINZA); cornerRadius = dp(10).toFloat(); setStroke(dp(3), Color.WHITE) }
       }
     }
 
@@ -113,7 +132,7 @@ class AlarmeActivity : Activity() {
   override fun onResume() {
     super.onResume()
     preencher()
-    h.post(pisca)
+    if (!aPostosDado) h.post(pisca)
   }
 
   override fun onPause() {
@@ -128,12 +147,52 @@ class AlarmeActivity : Activity() {
   }
 
   private fun preencher() {
+    if (aPostosDado) return
     val d = AlarmeService.atual ?: run { finish(); return }
     titulo.text = if (d.teste) "TESTE DE ALARME" else "ACIONAMENTO"
     guarnicao.text = if (d.viatura.isNotBlank()) "${d.guarnicao} · ${d.viatura}" else d.guarnicao
     natureza.text = d.natureza
     detalhes.text = listOf(d.endereco, if (d.mensagem.isNotBlank()) "🔊 ${d.mensagem}" else "", d.obs).filter { it.isNotBlank() }.joinToString("\n")
     if (d.teste) equipe.text = "Teste: confira som, voz, vibração, lanterna e esta tela."
+    montarMapa(d)
+  }
+
+  private var dadosMapa: DadosAlarme? = null
+
+  private fun montarMapa(d: DadosAlarme) {
+    if (dadosMapa === d) return
+    dadosMapa = d
+    linhaMapa.removeAllViews()
+    val itens = listOf("🗺️ GOOGLE MAPS" to d.mapa, "🚗 WAZE" to d.waze).filter { it.second.isNotBlank() }
+    linhaMapa.visibility = if (itens.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+    itens.forEachIndexed { i, (rotulo, url) ->
+      val b = Button(this).apply {
+        text = rotulo
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(Color.WHITE)
+        background = GradientDrawable().apply { setColor(if (url == d.waze) Color.parseColor("#0F8CC4") else Color.parseColor("#1E4FA0")); cornerRadius = dp(6).toFloat() }
+        setOnClickListener { abrirLink(url) }
+      }
+      linhaMapa.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) leftMargin = dp(8) })
+    }
+  }
+
+  /** Abre o Maps/Waze. Com o celular bloqueado, pede o desbloqueio antes. */
+  private fun abrirLink(url: String) {
+    val abrir = {
+      try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      } catch (e: Exception) {
+        android.widget.Toast.makeText(this, "Nenhum app de mapa encontrado", android.widget.Toast.LENGTH_LONG).show()
+      }
+    }
+    val km = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
+    if (Build.VERSION.SDK_INT >= 26 && km.isKeyguardLocked) {
+      km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+        override fun onDismissSucceeded() { abrir() }
+      })
+    } else abrir()
   }
 
   private val pisca = object : Runnable {

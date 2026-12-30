@@ -60,11 +60,21 @@
       <!-- ACIONAR -->
       <section data-pagina="acionar" class="pagina">
         <form id="form-acionar">
-          <h2>1. Natureza da ocorrência <small>(será falada em voz alta no celular)</small></h2>
+          <div class="faixa-cad" id="faixa-cad" hidden></div>
+          <h2>1. Natureza da ocorrência <small>(será falada em voz alta no celular)</small>
+            <button type="button" class="btn azul pequeno" id="ler-cad" hidden title="Abra a ocorrência no CAD e aperte F9">📋 Ler do CAD (F9)</button>
+          </h2>
           <input id="natureza" name="natureza" maxlength="200" placeholder="Ex.: Incêndio em edificação" autocomplete="off" required />
           <div class="atalhos" id="atalhos"></div>
           <label>Complemento falado <small>(opcional: endereço, referência…)</small>
             <input name="mensagem" maxlength="300" placeholder="Ex.: Rua Tal, 100, bairro Centro" autocomplete="off" />
+          </label>
+          <label>Localização no mapa <small>(opcional, não é falada: vira botões “Google Maps” e “Waze” no celular e no Telegram)</small>
+            <span class="linha-local">
+              <input name="local" maxlength="600" placeholder="Cole o link do Google Maps, coordenadas (-18.91, -48.27) ou digite o endereço" autocomplete="off" />
+              <button type="button" class="btn cinza pequeno" id="local-do-complemento" title="Usar o complemento como endereço">📍 usar complemento</button>
+              <button type="button" class="btn azul pequeno" id="conferir-local">🗺️ conferir</button>
+            </span>
           </label>
 
           <h2>2. Viaturas <small>(toque para marcar uma ou várias)</small>
@@ -127,6 +137,7 @@
             <label>Máximo de reenvios<input name="realarmeMax" type="number" min="1" /></label>
             <label>Encerrar chamado sozinho após (min)<input name="encerrarAposMin" type="number" min="10" /></label>
             <label>iPhone sem conexão após (s)<input name="semConexaoSeg" type="number" min="30" /></label>
+            <label>Cidade padrão dos endereços (mapa)<input name="cidadePadrao" maxlength="80" placeholder="Ex.: Uberlândia - MG" /></label>
             <button class="btn laranja" type="submit">Salvar ajustes</button>
           </form>
           <form id="form-telegram" class="grade-2">
@@ -307,6 +318,7 @@
     </form>
   </dialog>
 
+  <script src="/cad.js"></script>
   <script src="/painel.js"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Acionamento } from '../api';
 import { Textura } from '../componentes/Identidade';
+import { BotoesMapa } from '../componentes/BotoesMapa';
 import { pararAlarme, textoFalado, tocarAlarme } from '../alarme';
 import { cores } from '../tema';
 import { alarmeNativoAndroid } from '../../modules/bradou-alarme';
@@ -94,6 +95,7 @@ export default function Alarme({ ac, eu, aoConfirmar, teste }: Props) {
         {!!ac.ocorrencia.endereco && <Text style={e.endereco}>{ac.ocorrencia.endereco}</Text>}
         {!!ac.ocorrencia.mensagem && <Text style={e.mensagem}>🔊 {ac.ocorrencia.mensagem}</Text>}
         {!!ac.ocorrencia.obs && <Text style={e.obs}>{ac.ocorrencia.obs}</Text>}
+        <BotoesMapa local={ac.ocorrencia.local} escuro />
       </View>
 
       <View style={e.guarnicaoCaixa}>

@@ -13,6 +13,8 @@ const { hashSenha } = require('./auth');
 const STATUS = Object.freeze({ ACIONADA: 'ACIONADA', A_POSTOS: 'A_POSTOS', ENCERRADA: 'ENCERRADA' });
 const ROTULOS = Object.freeze({ ACIONADA: 'Acionada', A_POSTOS: 'Todos a postos', ENCERRADA: 'Encerrada' });
 
+const { montarLocal } = require('./local');
+
 const CONFIG_PADRAO = Object.freeze({
   realarmeSeg: 40, // reenvia o alarme a quem não deu A POSTOS
   realarmeMax: 8,
@@ -151,7 +153,7 @@ class Servico extends EventEmitter {
    * Aciona uma ou mais viaturas. A guarnição de cada viatura é copiada no
    * momento do acionamento (mudanças depois não afetam o chamado).
    */
-  acionar({ natureza, mensagem, viaturaIds }, autor) {
+  acionar({ natureza, mensagem, local, localResolvido, viaturaIds }, autor) {
     const s = this.store;
     natureza = String(natureza || '').trim();
     if (!natureza) throw erro(400, 'Informe a natureza da ocorrência');
@@ -173,10 +175,14 @@ class Servico extends EventEmitter {
       numero: s.proximoNumeroOcorrencia(),
       natureza: natureza.slice(0, 200),
       mensagem: String(mensagem || '').trim().slice(0, 500),
+      local: montarLocal(local, { cidade: this.store.db.config?.cidadePadrao, urlResolvida: localResolvido }),
       criadoEm: agora,
       criadoPor: autor ? autor.id : null,
       criadoPorNome: autor ? nomeDe(autor) : null,
     };
+    // app antigo (sem os botões de mapa) ainda fala e mostra o endereço: se só a
+    // localização foi preenchida, ela vira o complemento falado
+    if (!oc.mensagem && oc.local && !oc.local.lat && !/^https?:/i.test(oc.local.texto)) oc.mensagem = oc.local.texto.slice(0, 500);
     s.db.ocorrencias.push(oc);
 
     const acionamentos = viaturas.map((v) => {
@@ -675,7 +681,7 @@ class Servico extends EventEmitter {
       rotulo: ROTULOS[ac.status],
       tempos: ac.tempos,
       encerradoEm: ac.encerradoEm || null,
-      ocorrencia: oc ? { id: oc.id, numero: oc.numero, natureza: oc.natureza, mensagem: oc.mensagem, endereco: '', criadoPorNome: oc.criadoPorNome, criadoEm: oc.criadoEm } : null,
+      ocorrencia: oc ? { id: oc.id, numero: oc.numero, natureza: oc.natureza, mensagem: oc.mensagem, endereco: '', local: oc.local || null, criadoPorNome: oc.criadoPorNome, criadoEm: oc.criadoEm } : null,
       aPostos: { n, total: ac.membros.length },
       membrosDetalhe,
       alertas,

@@ -15,6 +15,7 @@ const { Servico, publico, erro, nomeDe, normalizarPapel, NIVEL, ROTULO_PAPEL, CO
 const auth = require('./auth');
 const { Voz } = require('./voz');
 const { lerPlanejamento } = require('./planejamento');
+const { ehLinkCurto, resolverLinkCurto } = require('./local');
 
 const PORT = Number(process.env.PORT || 8080);
 const ARQUIVO = process.env.DATA || path.join(__dirname, '..', 'data', 'db.json');
@@ -23,7 +24,7 @@ const PUBLICO = path.join(__dirname, '..', 'public');
 const TENTATIVAS_MAX = 5; // erros seguidos de senha antes de bloquear
 const BLOQUEIO_MIN = 15;
 
-function criarApp({ store, servico, voz }) {
+function criarApp({ store, servico, voz, chamarHttp }) {
   if (!servico.telegram) new Telegram(store, servico);
   const clientesSSE = new Map(); // res -> militar
   let pendenteSSE = null;
@@ -170,8 +171,11 @@ function criarApp({ store, servico, voz }) {
   // ------------------------------------------------- central (CBU / oficial)
   rota('GET', '/api/central/estado', 'cbu', ({ eu }) => servico.estadoDaCentral(eu));
 
-  rota('POST', '/api/chamados', 'cbu', ({ eu, corpo }) => {
-    const r = servico.acionar(corpo, eu);
+  rota('POST', '/api/chamados', 'cbu', async ({ eu, corpo }) => {
+    // link curto do Google Maps (maps.app.goo.gl): descobre as coordenadas para o Waze
+    let localResolvido = '';
+    if (corpo.local && ehLinkCurto(corpo.local)) localResolvido = await resolverLinkCurto(String(corpo.local).trim(), { chamarHttp: chamarHttp || fetch }).catch(() => '');
+    const r = servico.acionar({ ...corpo, localResolvido }, eu);
     return { ocorrencia: r.ocorrencia, acionamentos: r.acionamentos.map((a) => servico.detalharAcionamento(a)) };
   });
 
@@ -307,6 +311,7 @@ function criarApp({ store, servico, voz }) {
   rota('GET', '/api/admin/config', 'admin', () => servico.config());
   rota('POST', '/api/admin/config', 'admin', ({ corpo }) => {
     for (const k of Object.keys(CONFIG_PADRAO)) if (corpo[k] != null && isFinite(corpo[k]) && Number(corpo[k]) > 0) store.db.config[k] = Number(corpo[k]);
+    if (corpo.cidadePadrao != null) store.db.config.cidadePadrao = String(corpo.cidadePadrao).trim().slice(0, 80);
     store.marcar();
     servico.emit('mudou', {});
     return servico.config();

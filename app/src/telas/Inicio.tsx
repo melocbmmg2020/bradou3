@@ -2,6 +2,7 @@ import React from 'react';
 import { Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Acionamento, EstadoMilitar, estouAPostos } from '../api';
 import { Cabecalho, Vertice } from '../componentes/Identidade';
+import { BotoesMapa } from '../componentes/BotoesMapa';
 import { cores } from '../tema';
 
 export type Diagnostico = { notificacoes: boolean; telaCheia: boolean; erroRede: string };
@@ -120,6 +121,7 @@ function CartaoChamado({ ac, eu, aoConfirmar }: { ac: Acionamento; eu: string; a
       </Text>
       <Text style={e.cartaoNat}>{ac.ocorrencia.natureza}</Text>
       {!!ac.ocorrencia.mensagem && <Text style={e.cartaoMsg}>{ac.ocorrencia.mensagem}</Text>}
+      <BotoesMapa local={ac.ocorrencia.local} />
       <Text style={e.cartaoMeta}>
         {new Date(ac.tempos.acionadaEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
         {ac.ocorrencia.criadoPorNome ? ` · acionado por ${ac.ocorrencia.criadoPorNome}` : ''}
